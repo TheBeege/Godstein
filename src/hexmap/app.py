@@ -15,9 +15,10 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("Hexmap")
     window = MainWindow()
-    if len(argv) > 1:
-        window.open_path(Path(argv[1]))
     window.show()
+    restored = window.offer_restore()
+    if len(argv) > 1 and not restored:
+        window.open_path(Path(argv[1]))
     return app.exec()
 
 

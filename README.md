@@ -4,7 +4,9 @@ A desktop app for a game master to build and run a hexmap world for a board game
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
-## Status: stage 1
+## Status: stages 1 and 2
+
+**Stage 1 – map, view and files**
 
 - Main window with a sidebar, the map area, a round counter and the vision view selector.
 - New worlds from 10×10 up to 300×300 hexes (default 100×75, flat side up, all ocean).
@@ -15,9 +17,28 @@ built in the stages that spec lists.
 - Wrap-around setting (*Map → Wrap-around*), which offers to add a column or row when the hexes would not line up.
 - World settings, with "Save as default for new worlds".
 - Saving and opening worlds as one `.hexworld` file with a format version.
-- Undo and redo (Ctrl+Z / Ctrl+Y) for every change, through one action system that later stages build on.
 
-Terrain painting, icons, players, vision, memory and exports arrive in stages 2 to 6.
+**Stage 2 – terrain and painting**
+
+- Terrain palette in the sidebar. Picking a terrain turns the mouse into a brush.
+- Tools: **Brush** (B) with a radius of 1 hex up to 10, changed with `[` and `]` and shown as an outline; **Fill** (F) for a connected area; **Rectangle** (R) to drag a box; **Select** (Esc).
+- **Eyedropper:** right-click a hex (without dragging) to pick up its terrain. Right-drag still pans.
+- **Only paint over** limits every tool to one terrain type.
+- Brushes and fill follow wrap-around across the map edges.
+- *Edit → Edit terrain types…* edits name, colour, pattern and default vision cost, adds new types and deletes them. Deleted terrain becomes Corrupted land, which can be edited but not deleted.
+- Terrain patterns are drawn in a shade of the terrain colour and can be turned off in *Map → World settings*. Add your own with *Add pattern file…* in the terrain dialog, or by putting images in the patterns folder (below). A world file keeps a copy of the patterns it uses.
+- Every stroke, fill and rectangle is one undo step (Ctrl+Z / Ctrl+Y); terrain type edits undo too.
+- **Autosave** writes a backup every 5 minutes (change it in World settings) when something changed, and keeps the newest 5. If the app did not close properly, it offers the newest backup at the next start.
+
+Icons, players, vision, memory and exports arrive in stages 3 to 6.
+
+## Where the app keeps its files
+
+- Defaults for new worlds: `defaults.json`
+- Your own pattern images: `patterns/`
+- Autosave backups: `autosave/`
+
+all inside `%APPDATA%\Hexmap` on Windows and `~/.config/hexmap` on Linux.
 
 ## Running it
 
@@ -69,7 +90,7 @@ On a Linux machine without a display, run `QT_QPA_PLATFORM=offscreen pytest`.
 
 - `src/hexmap/model/` – the world, geometry, actions (undo/redo), rules and file format. No Qt here, so it is easy to test.
 - `src/hexmap/ui/` – the PySide6 window, map view and dialogs.
-- `src/hexmap/data/` – default terrain types as data.
+- `src/hexmap/data/` – default terrain types and built-in pattern tiles (regenerate the tiles with `python tools/make_patterns.py`).
 - `tests/` – pytest tests, including offscreen smoke tests of the window.
 
 ## World file format

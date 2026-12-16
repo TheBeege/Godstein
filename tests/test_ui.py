@@ -9,16 +9,8 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from hexmap.model.geometry import Orientation, hex_center  # noqa: E402
 from hexmap.model.world import World, Wrap  # noqa: E402
-from hexmap.ui.main_window import MainWindow  # noqa: E402
 
 
-@pytest.fixture
-def window(qtbot):
-    w = MainWindow()
-    qtbot.addWidget(w)
-    w.show()
-    qtbot.waitExposed(w)
-    return w
 
 
 def test_starts_with_default_world(window):

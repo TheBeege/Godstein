@@ -17,6 +17,9 @@ SETTINGS = "settings"
 class Action:
     label = "Change"
     affects: frozenset[str] = frozenset({MAP})
+    # Hexes whose terrain changed, if that is all that changed (lets views redraw
+    # just those hexes). None means "assume anything changed".
+    changed_hexes: list[tuple[int, int]] | None = None
 
     def apply(self, world: World) -> None:
         raise NotImplementedError
@@ -115,10 +118,25 @@ class SetTerrainAction(Action):
 
     label = "Paint terrain"
 
-    def __init__(self, hexes: Iterable[tuple[int, int]], terrain_id: str) -> None:
+    def __init__(self, hexes: Iterable[tuple[int, int]], terrain_id: str, label: str | None = None) -> None:
         self.hexes = list(dict.fromkeys(hexes))
         self.terrain_id = terrain_id
         self._old: list[str] = []
+        if label:
+            self.label = label
+
+    @property
+    def changed_hexes(self) -> list[tuple[int, int]]:
+        return self.hexes
+
+    @classmethod
+    def already_applied(
+        cls, old: dict[tuple[int, int], str], terrain_id: str, label: str | None = None
+    ) -> "SetTerrainAction":
+        """A brush stroke paints as the mouse moves; this records it as one step."""
+        action = cls(old.keys(), terrain_id, label)
+        action._old = [old[h] for h in action.hexes]
+        return action
 
     def apply(self, world: World) -> None:
         self._old = [world.terrain_at(c, r) for c, r in self.hexes]
@@ -146,7 +164,7 @@ class SetSettingsAction(Action):
         world.settings = self._old
 
 
-Listener = Callable[[frozenset], None]
+Listener = Callable[[frozenset, "Action"], None]
 
 
 class History:
@@ -165,13 +183,14 @@ class History:
     def subscribe(self, listener: Listener) -> None:
         self._listeners.append(listener)
 
-    def _notify(self, affects: frozenset) -> None:
+    def _notify(self, action: Action) -> None:
         self.changes += 1
         for fn in list(self._listeners):
-            fn(affects)
+            fn(action.affects, action)
 
-    def push(self, action: Action) -> None:
-        action.apply(self.world)
+    def push(self, action: Action, already_applied: bool = False) -> None:
+        if not already_applied:
+            action.apply(self.world)
         self._undo.append(action)
         if self._redo and self._clean_marker in self._redo:
             self._clean_lost = True
@@ -180,7 +199,7 @@ class History:
             dropped = self._undo.pop(0)
             if dropped is self._clean_marker:
                 self._clean_lost = True
-        self._notify(action.affects)
+        self._notify(action)
 
     def can_undo(self) -> bool:
         return bool(self._undo)
@@ -200,7 +219,7 @@ class History:
         action = self._undo.pop()
         action.revert(self.world)
         self._redo.append(action)
-        self._notify(action.affects)
+        self._notify(action)
         return True
 
     def redo(self) -> bool:
@@ -209,7 +228,7 @@ class History:
         action = self._redo.pop()
         action.apply(self.world)
         self._undo.append(action)
-        self._notify(action.affects)
+        self._notify(action)
         return True
 
     def clear(self) -> None:
@@ -217,6 +236,10 @@ class History:
         self._redo.clear()
         self._clean_marker = None
         self._clean_lost = False
+
+    def mark_dirty(self) -> None:
+        """Treat the world as unsaved, e.g. after restoring a backup."""
+        self._clean_lost = True
 
     def mark_clean(self) -> None:
         self._clean_marker = self._undo[-1] if self._undo else None
@@ -228,3 +251,81 @@ class History:
             return True
         current = self._undo[-1] if self._undo else None
         return current is not self._clean_marker
+
+
+# ---- terrain types ---------------------------------------------------------------
+from hexmap.model.terrain import CORRUPTED_ID, TerrainType  # noqa: E402
+
+
+class AddTerrainTypeAction(Action):
+    label = "Add terrain type"
+
+    def __init__(self, terrain: TerrainType) -> None:
+        self.terrain = terrain
+
+    def apply(self, world: World) -> None:
+        if self.terrain.id in world.terrain_types:
+            raise ValueError(f"Terrain id {self.terrain.id!r} already exists")
+        # keep Corrupted land last in the list
+        items = [(k, v) for k, v in world.terrain_types.items() if k != CORRUPTED_ID]
+        items.append((self.terrain.id, self.terrain))
+        items.append((CORRUPTED_ID, world.terrain_types[CORRUPTED_ID]))
+        world.terrain_types = dict(items)
+
+    def revert(self, world: World) -> None:
+        del world.terrain_types[self.terrain.id]
+
+
+class EditTerrainTypeAction(Action):
+    label = "Edit terrain type"
+
+    def __init__(self, terrain: TerrainType) -> None:
+        self.terrain = terrain
+        self._old: TerrainType | None = None
+
+    def apply(self, world: World) -> None:
+        self._old = world.terrain_types[self.terrain.id]
+        new = TerrainType(**self.terrain.to_dict())
+        new.protected = self._old.protected
+        world.terrain_types[self.terrain.id] = new
+
+    def revert(self, world: World) -> None:
+        world.terrain_types[self.terrain.id] = self._old
+
+
+class DeleteTerrainTypeAction(Action):
+    """All hexes of the deleted terrain become Corrupted land, and every player
+    setting for it is removed. Corrupted land itself cannot be deleted."""
+
+    label = "Delete terrain type"
+
+    def __init__(self, terrain_id: str) -> None:
+        if terrain_id == CORRUPTED_ID:
+            raise ValueError("Corrupted land cannot be deleted")
+        self.terrain_id = terrain_id
+        self._old_types: dict | None = None
+        self._hexes: list[int] = []
+        self._player_costs: list[tuple[int, object]] = []
+
+    def apply(self, world: World) -> None:
+        if world.terrain_types.get(self.terrain_id, None) is None:
+            raise KeyError(self.terrain_id)
+        if world.terrain_types[self.terrain_id].protected:
+            raise ValueError("This terrain type is protected")
+        self._old_types = dict(world.terrain_types)
+        del world.terrain_types[self.terrain_id]
+        self._hexes = [i for i, t in enumerate(world.grid) if t == self.terrain_id]
+        for i in self._hexes:
+            world.grid[i] = CORRUPTED_ID
+        self._player_costs = []
+        for n, player in enumerate(world.players):
+            costs = player.get("terrain_costs") if isinstance(player, dict) else None
+            if costs and self.terrain_id in costs:
+                self._player_costs.append((n, costs.pop(self.terrain_id)))
+
+    def revert(self, world: World) -> None:
+        world.terrain_types = dict(self._old_types)
+        for i in self._hexes:
+            world.grid[i] = self.terrain_id
+        for n, value in self._player_costs:
+            world.players[n].setdefault("terrain_costs", {})[self.terrain_id] = value
