@@ -2,12 +2,14 @@ name: build installers
 
 # Builds the Windows .exe and the Linux .deb packages (amd64 and arm64, for
 # Raspberry Pi OS 64-bit). Every build is checked with `--self-test`.
-# Pushing a tag like v0.2.0 also publishes them as a GitHub release.
+# Publishing a release on GitHub (Releases → Draft a new release) builds them
+# and attaches them to that release. Pushes to main keep them as artifacts.
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -56,8 +58,8 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+  attach:
+    if: github.event_name == 'release'
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
@@ -65,9 +67,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Publish the release
+      - name: Attach the installers to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "Hexmap $GITHUB_REF_NAME" --generate-notes
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber --repo "$GITHUB_REPOSITORY"
