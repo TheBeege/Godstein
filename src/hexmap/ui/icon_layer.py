@@ -271,8 +271,15 @@ class IconLayer(QObject):
         return True
 
     def mouse_double_click(self, view, event) -> bool:
-        if event.button() != Qt.LeftButton or self.placing:
+        if event.button() != Qt.LeftButton:
             return False
+        if self.placing:
+            # The first click placed an icon; the double-click opens its settings
+            # instead of placing a second one.
+            icon = icon_by_id(view.world, self.selected_id) if self.selected_id is not None else None
+            if icon is not None and view.hex_at(event.position()) == (icon.col, icon.row):
+                self.editRequested.emit(icon.id)
+            return True
         if getattr(getattr(view, "tool", None), "value", "select") != "select":
             return False
         icon = self.icon_at(view, event.position())

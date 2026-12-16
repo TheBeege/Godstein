@@ -257,15 +257,32 @@ class IconController:
 
     def _on_placing_changed(self, tid) -> None:
         self._refresh_palette()
+        self._show_tool_buttons(placing=tid is not None)
         t = self.types().get(tid) if tid else None
         if t:
             owner = self.owner_combo.currentText() if self.owner_combo.currentData() else "no owner"
-            self.place_hint.setText(f"Placing {t.name} ({owner}): click hexes. Click it again or press Esc to stop.")
+            self.place_hint.setText(
+                f"Placing {t.name} ({owner}): click hexes. Double-click to place and open its settings. "
+                "Click the type again or press Esc to stop."
+            )
             self.window.statusBar().showMessage(f"Placing {t.name}. Esc to stop.")
         else:
             self.place_hint.setText("Pick a type, then click hexes to place it.")
             self.window.statusBar().clearMessage()
         self.stop_action.setEnabled(tid is not None)
+
+    def _show_tool_buttons(self, placing: bool) -> None:
+        """While placing icons no terrain tool is in use, so no tool button is shown as on."""
+        group = getattr(self.window, "tool_group", None)
+        if group is None:
+            return
+        if placing:
+            group.setExclusive(False)
+            for b in group.buttons():
+                b.setChecked(False)
+            group.setExclusive(True)
+        else:
+            self.window.tool_buttons[self.view.tool].setChecked(True)
 
     def _on_layer_selection(self, icon_id) -> None:
         for i in range(self.hex_list.count()):

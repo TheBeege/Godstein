@@ -191,3 +191,18 @@ def test_owner_can_be_chosen_before_placing(window, qtbot):
     window.icons.set_place_owner("p1")
     window.do(DeletePlayerAction("p1"))
     assert combo.currentData() is None  # back to "No owner" when the player is deleted
+
+
+def test_placing_shows_no_tool_as_on_and_double_click_opens_settings(window, qtbot, monkeypatch):
+    opened = []
+    monkeypatch.setattr(icon_panel.IconDialog, "exec", lambda dlg: opened.append(dlg.icon.id) or QDialog.Rejected)
+    pick_palette(window, "town")
+    assert not any(b.isChecked() for b in window.tool_buttons.values())
+    # a real double-click arrives as press, release, double-click, release
+    qtbot.mouseClick(window.map_view, Qt.LeftButton, pos=hex_point(window, 4, 4))
+    qtbot.mouseDClick(window.map_view, Qt.LeftButton, pos=hex_point(window, 4, 4))
+    assert len(window.world.icons) == 1  # a double-click places one icon, not two
+    assert opened == [window.world.icons[0].id]
+    assert window.icons.layer.placing == "town"  # still placing afterwards
+    window.set_tool(Tool.SELECT)  # Esc
+    assert window.icons.layer.placing is None and window.tool_buttons[Tool.SELECT].isChecked()
