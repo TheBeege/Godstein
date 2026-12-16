@@ -100,6 +100,12 @@ class WorldSettingsDialog(QDialog):
         form.addRow("Autosave every (minutes)", self.autosave_minutes)
         form.addRow("Autosave backups kept", self.autosave_keep)
         form.addRow("Export pixels per hex", self.export_px)
+        self.export_format = QComboBox()
+        self.export_format.addItem("PDF", "pdf")
+        self.export_format.addItem("JPEG", "jpg")
+        self.export_format.setCurrentIndex(max(0, self.export_format.findData(settings.export_format)))
+        form.addRow("Export format", self.export_format)
+        self._export_folder = settings.export_folder
         self.save_default = QCheckBox("Save as default for new worlds")
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -114,4 +120,6 @@ class WorldSettingsDialog(QDialog):
             autosave_minutes=self.autosave_minutes.value(),
             autosave_keep=self.autosave_keep.value(),
             export_px_per_hex=self.export_px.value(),
+            export_format=self.export_format.currentData(),
+            export_folder=self._export_folder,
         )

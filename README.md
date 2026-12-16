@@ -4,7 +4,7 @@ A desktop app for a game master to build and run a hexmap world for a board game
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
-## Status: stages 1 to 5
+## Status: all six stages
 
 **Stage 1 – map, view and files**
 
@@ -59,7 +59,13 @@ built in the stages that spec lists.
 - **Going back in time:** lower the round counter to see exactly what each player knew in that round, never anything later. Advancing again from there replaces the memory of the later rounds with the newly calculated one.
 - Each round stores only the hexes seen that round, which keeps world files small. Memory can be turned off in *World settings* (Map memory).
 
-Exports and the End round button arrive in stage 6.
+**Stage 6 – exports and End round**
+
+- *File → Export map…* (Ctrl+P) exports the map the vision view shows: one player's, or the whole world in the GM view. Pick PDF or JPEG in the save dialog.
+- *File → Export all maps…* writes every player's map and the full world map to a folder, named `round3_Alice.pdf`, `round3_world.pdf` and so on. Player names are cleaned up for file names.
+- A player's map shows only what they see now and what they remember, cropped to that area plus one hex. Remembered areas are hatched and labelled "seen round N" in the left margin; hexes they never saw are white with a thin grey outline, so it prints well. Every export has the player's name, the round, hex coordinates, and a legend of the terrain, icons and players on it.
+- *World settings* sets the export format (PDF or JPEG) and the resolution (pixels per hex).
+- **End round** (toolbar) asks first, then recalculates vision, saves the round's memory, advances the round, autosaves, and exports every map for the new round into the export folder (asked for the first time, then remembered in the world). It is one undo step.
 
 ## Where the app keeps its files
 

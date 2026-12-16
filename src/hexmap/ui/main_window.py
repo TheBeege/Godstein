@@ -25,6 +25,7 @@ from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, sav
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
 from hexmap.model.memory import advance_round_action
+from hexmap.ui.export_actions import ExportController
 from hexmap.ui.icon_panel import IconController
 from hexmap.ui.player_panel import PlayerController
 from hexmap.ui.map_view import MAX_RADIUS, MapView, Tool
@@ -45,6 +46,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.map_view)
         self.icons = IconController(self)
         self.players = PlayerController(self)
+        self.exports = ExportController(self)
         self._build_sidebar()
         self._build_toolbar()
         self._build_menus()
@@ -164,6 +166,8 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.vision_combo)
         tb.addSeparator()
         self.players.build_toolbar(tb)
+        tb.addSeparator()
+        self.exports.build_toolbar(tb)
         self.addToolBar(Qt.TopToolBarArea, tb)
 
     def _act(self, menu, text, slot, shortcut=None) -> QAction:
@@ -182,7 +186,8 @@ class MainWindow(QMainWindow):
         self._act(f, "&Save", self.save, QKeySequence.Save)
         self._act(f, "Save &as…", self.save_as, QKeySequence.SaveAs)
         f.addSeparator()
-        self._act(f, "&Quit", self.close, QKeySequence.Quit)
+        quit_action = self._act(f, "&Quit", self.close, QKeySequence.Quit)
+        self.exports.install_menu(f, quit_action)
 
         e = mb.addMenu("&Edit")
         self.undo_action = self._act(e, "&Undo", self.undo, "Ctrl+Z")

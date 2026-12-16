@@ -36,6 +36,7 @@ class IconLayer(QObject):
         self.library = library  # returns the app's icon library
         self.do = do  # pushes an action onto the world's history
         self.selected_id: int | None = None
+        self.owner_names_min_px = OWNER_NAMES_MIN_ICON_PX  # smaller icons get owner dots instead
         # Set by the vision view: the icons the current viewer sees (live and remembered)
         # and which owner names they see. None means the GM view: everything.
         self.icon_source: Callable | None = None  # (world) -> list of icons, or None
@@ -152,7 +153,7 @@ class IconLayer(QObject):
                     p.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), 3, 3)
                 owners = self.owners_of(w, icon)
                 if owners:
-                    if size >= OWNER_NAMES_MIN_ICON_PX:
+                    if size >= self.owner_names_min_px:
                         names.append((rect, owners))
                     else:
                         self._paint_owner_dots_for(p, rect, owners, w)
