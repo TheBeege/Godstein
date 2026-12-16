@@ -24,9 +24,10 @@ from hexmap.model.terrain import CORRUPTED_ID
 from hexmap.model.vision import UNKNOWN_FILL_HEX, UNKNOWN_OUTLINE_HEX, owners_shown_to
 from hexmap.ui.icon_layer import IconLayer
 from hexmap.ui.player_panel import hatch_brush
-from hexmap.ui.render import TerrainPainter, hex_polygon, text_colour
+from hexmap.ui.render import TerrainPainter, draw_halo_text, hex_polygon, label_font, text_colour
 
 PDF_DPI = 150
+RASTER_SCALE = 2  # PNG/JPEG are drawn at twice the layout size so small text stays crisp
 INK = QColor(30, 30, 30)
 
 
@@ -147,6 +148,9 @@ class MapExport:
         layer.owner_names_min_px = 8  # exports always name owners when there is any room
         layer.owner_filter = lambda world, icon: owners_shown_to(world, icon, self.viewer, self.library)
         layer.paint(p, _Canvas(w, s, QPointF(-self.map_x0, -self.map_y0), self.map_w, self.map_h))
+        p.setFont(label_font(max(7.0, s * 0.33)))
+        for rect, text, colour in self._top_labels:
+            draw_halo_text(p, rect, text, colour)
         p.restore()
         p.setPen(QPen(QColor(120, 120, 120), 1))
         p.setBrush(Qt.NoBrush)
@@ -177,9 +181,11 @@ class MapExport:
         edge = QPen(QColor(0, 0, 0, 70), 0.8)
         unknown_pen = QPen(QColor(UNKNOWN_OUTLINE_HEX), 0.8)
         unknown_fill = QColor(UNKNOWN_FILL_HEX)
-        font = QFont()
-        font.setPixelSize(max(5, int(s * 0.28)))
-        p.setFont(font)
+        p.setFont(label_font(max(7.0, s * 0.36)))
+        # owner names go under icons, so those hexes get their coordinate at the top,
+        # drawn after the icons so it stays on top
+        with_icons = {(i.col, i.row) for i in self.icons}
+        self._top_labels: list[tuple[QRectF, str, QColor]] = []
         for c, r in self.hexes:
             cx, cy = hex_center(c, r, w.orientation, s)
             poly = hex_polygon(cx + ox, cy + oy, w.orientation, s)
@@ -198,9 +204,12 @@ class MapExport:
                     p.setPen(Qt.NoPen)
                     p.setBrush(hatch)
                     p.drawPolygon(poly)
-            p.setPen(text_colour(fill) if tid is not None else QColor(160, 160, 160))
-            p.drawText(QRectF(cx + ox - s, cy + oy + s * 0.25, 2 * s, s * 0.45), Qt.AlignCenter,
-                       format_coord(c, r, w.width, w.height))
+            colour = text_colour(fill) if tid is not None else QColor(105, 105, 105)
+            text = format_coord(c, r, w.width, w.height)
+            if (c, r) in with_icons:
+                self._top_labels.append((QRectF(cx + ox - s, cy + oy - s * 0.86, 2 * s, s * 0.42), text, colour))
+            else:
+                draw_halo_text(p, QRectF(cx + ox - s, cy + oy + s * 0.22, 2 * s, s * 0.5), text, colour)
 
     def _paint_round_labels(self, p: QPainter) -> None:
         if not self.areas:
@@ -285,9 +294,12 @@ class MapExport:
             y += row
 
     # ---- files -------------------------------------------------------------------------------
-    def to_image(self) -> QImage:
-        img = QImage(self.width, self.height, QImage.Format_RGB32)
+    def to_image(self, scale: int = RASTER_SCALE) -> QImage:
+        img = QImage(self.width * scale, self.height * scale, QImage.Format_RGB32)
+        img.setDotsPerMeterX(round(PDF_DPI * scale / 0.0254))
+        img.setDotsPerMeterY(round(PDF_DPI * scale / 0.0254))
         p = QPainter(img)
+        p.scale(scale, scale)
         self.paint(p)
         p.end()
         return img

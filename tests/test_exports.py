@@ -10,7 +10,7 @@ pytest.importorskip("pytestqt")
 
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
-from hexmap.ui.export import MapExport, export_all  # noqa: E402
+from hexmap.ui.export import RASTER_SCALE, MapExport, export_all  # noqa: E402
 
 
 def test_clean_names():
@@ -76,7 +76,7 @@ def test_player_export_is_cropped_and_labelled(played):
     assert "terrain" in kinds and "icon" in kinds and "remembered" in kinds and "unknown" in kinds
     assert all(e[1].name != "Bob the Bold" for e in alice.legend if e[0] == "player")
     img = alice.to_image()
-    assert img.width() == alice.width and img.pixelColor(2, 2).name() == "#ffffff"
+    assert img.width() == alice.width * RASTER_SCALE and img.pixelColor(2, 2).name() == "#ffffff"
 
 
 def test_png_is_the_default_format():

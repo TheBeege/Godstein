@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPolygonF
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPolygonF
 
 from hexmap.model.geometry import Orientation, hex_corners
 from hexmap.model.patterns import pattern_bytes
@@ -26,6 +27,38 @@ def pattern_shade(colour: QColor) -> QColor:
 def text_colour(fill: QColor) -> QColor:
     lum = 0.299 * fill.red() + 0.587 * fill.green() + 0.114 * fill.blue()
     return QColor(20, 20, 20) if lum > 140 else QColor(240, 240, 240)
+
+
+def label_font(pixel_size: float) -> QFont:
+    """A clear, slightly heavy sans-serif for small labels such as hex coordinates."""
+    f = QFont()
+    f.setFamilies(["DejaVu Sans", "Verdana", "Segoe UI", "Arial", "Helvetica"])
+    f.setStyleHint(QFont.SansSerif)
+    f.setPixelSize(max(1, round(pixel_size)))
+    f.setWeight(QFont.DemiBold)
+    f.setHintingPreference(QFont.PreferFullHinting)
+    return f
+
+
+def draw_halo_text(p: QPainter, rect: QRectF, text: str, colour: QColor) -> None:
+    """Draw *text* centred in *rect* with a thin halo in the opposite shade, so each
+    digit stands out on any terrain, pattern or hatching."""
+    font = p.font()
+    fm = QFontMetricsF(font)
+    x = rect.center().x() - fm.horizontalAdvance(text) / 2
+    y = rect.center().y() + (fm.ascent() - fm.descent()) / 2
+    path = QPainterPath()
+    path.addText(x, y, font, text)
+    lum = 0.299 * colour.red() + 0.587 * colour.green() + 0.114 * colour.blue()
+    halo = QColor(255, 255, 255, 215) if lum < 128 else QColor(0, 0, 0, 170)
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(halo, max(1.0, font.pixelSize() * 0.22), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawPath(path)
+    p.setPen(Qt.NoPen)
+    p.setBrush(colour)
+    p.drawPath(path)
+    p.restore()
 
 
 class TerrainPainter:

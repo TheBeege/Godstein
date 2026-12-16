@@ -183,7 +183,7 @@ Default icon types:
 - A player's map shows only what that player sees (section 7, "Who sees what"), plus remembered hexes. Unknown hexes are white with a thin light grey outline (section 6, "Vision view"), so the export prints without large dark areas. Each remembered area is labelled "seen round N" in the margin of the export, next to that area.
 - Every export includes the player's name, the round number, hex coordinates, a terrain legend and an icon legend.
 - One action exports every player's map and a full world map as separate files, into a folder named after the world (inside the chosen export folder), named `worldname_round#_playername` and `worldname_round#_world` (for example `Eldoria/Eldoria_3_Alice.png`, `Eldoria/Eldoria_3_world.png`). World and player names are cleaned up for use in file and folder names.
-- Exports are cropped to the area the player can see or remember, plus a small margin. The export resolution (pixels per hex) is a setting.
+- Exports are cropped to the area the player can see or remember, plus a small margin. The export resolution (pixels per hex) is a setting; PNG and JPEG files are drawn at twice that so small text stays sharp. Hex coordinates are printed in a clear, slightly bold font with a thin halo so they read on any terrain; in a hex with icons the coordinate moves to the top, above the icon, so it never collides with owner names.
 
 ### End round button
 
