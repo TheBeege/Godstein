@@ -125,6 +125,7 @@ Each hex has one terrain type. Each terrain type has a name, a colour, a pattern
 - Icons represent locations and things on the map. Each icon has a type, a name, notes, a visible or hidden state, and zero or more owners.
 - Multiple icons can be in one hex. They are arranged in a small grid inside the hex so they never overlap, and the GM can click to select an individual icon.
 - The GM can place, move, edit and delete icons, change their type without losing other information, add and remove owners (including the last owner), and set them visible or hidden.
+- **Owner for new icons:** next to the icon types, the GM picks one player or "No owner". Every icon placed while it is set gets that player as its owner. It stays set until changed, and goes back to "No owner" if that player is deleted.
 - Visible icons are drawn in black and hidden icons in purple. Every icon has a thin white outline so it stays readable on dark terrain.
 - Owner names are shown next to icons (all owners for a shared icon), in each player's colour.
 

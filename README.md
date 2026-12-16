@@ -33,6 +33,7 @@ built in the stages that spec lists.
 **Stage 3 – icons**
 
 - The **Icons** box in the sidebar lists the icon types (the 16 from the spec to start with). Click one, then click hexes to place it; click it again, press Esc or pick a terrain tool to stop. New icons start hidden or visible according to their type.
+- **Owner** (in the Icons box): pick a player, or *No owner*, before placing; every icon you place gets that owner.
 - Several icons in one hex sit in a small grid so they never overlap. Click an icon to select it, drag it to another hex to move it, double-click it (or *Edit…*) to edit it.
 - **Icons in selected hex** lists every icon in the hex you clicked, with its owners, and has *Edit…*, *Hide/Show* and *Delete* (also *Icons* menu: Ctrl+E, Ctrl+H, Delete).
 - The edit dialog changes the type (keeping name, notes, owners and the rest), name, notes, hidden, the icon's own vision bonus, and owners. Any owner can be removed, including the last one.

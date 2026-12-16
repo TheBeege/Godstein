@@ -173,3 +173,21 @@ def test_terrain_tool_and_icon_placing_exclude_each_other(window, qtbot):
     assert window.world.icons == []  # the brush painted, it did not place an icon
     pick_palette(window, "town")
     assert window.map_view.tool is Tool.SELECT
+
+
+def test_owner_can_be_chosen_before_placing(window, qtbot):
+    from hexmap.model.players import DeletePlayerAction
+
+    window.world.players = [Player("p1", "Alice", "#ff0000"), Player("p2", "Bob", "#0000ff")]
+    window.icons.refresh()
+    combo = window.icons.owner_combo
+    assert [combo.itemText(i) for i in range(combo.count())] == ["No owner", "Alice", "Bob"]
+    window.icons.set_place_owner("p2")
+    pick_palette(window, "town")
+    qtbot.mouseClick(window.map_view, Qt.LeftButton, pos=hex_point(window, 2, 2))
+    window.icons.set_place_owner(None)
+    qtbot.mouseClick(window.map_view, Qt.LeftButton, pos=hex_point(window, 3, 3))
+    assert [i.owners for i in window.world.icons] == [["p2"], []]
+    window.icons.set_place_owner("p1")
+    window.do(DeletePlayerAction("p1"))
+    assert combo.currentData() is None  # back to "No owner" when the player is deleted

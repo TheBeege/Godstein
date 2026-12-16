@@ -42,6 +42,7 @@ class IconLayer(QObject):
         self.icon_source: Callable | None = None  # (world) -> list of icons, or None
         self.owner_filter: Callable | None = None  # (world, icon) -> list of player ids
         self.placing: str | None = None  # type id being placed
+        self.place_owner: Callable[[], str | None] = lambda: None  # owner given to new icons
         self._drag_id: int | None = None
         self._drag_from: tuple[int, int] | None = None
         self._drag_to: tuple[int, int] | None = None
@@ -230,7 +231,8 @@ class IconLayer(QObject):
             if t is None:
                 self.set_placing(None, view)
                 return True
-            icon = Icon(next_icon_id(w), t.id, *hexpos, hidden=t.hidden_by_default)
+            owner = self.place_owner()
+            icon = Icon(next_icon_id(w), t.id, *hexpos, hidden=t.hidden_by_default, owners=[owner] if owner else [])
             self.do(PlaceIconAction(icon, t))
             self.select(icon.id, view)
             view.selected = hexpos

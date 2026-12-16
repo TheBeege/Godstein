@@ -5,15 +5,15 @@ the world changes and before_save() before writing a file."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
-    QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+    QComboBox, QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
     QVBoxLayout, QWidget,
 )
 
 from hexmap.model.icon_actions import DeleteIconsAction, EditIconAction, SetIconTypeAction, set_hidden
 from hexmap.model.icons import (
-    embed_used_types, icon_by_id, icons_at, load_library, merged_types, player_info, resolve_type,
+    embed_used_types, icon_by_id, icons_at, load_library, merged_types, player_choices, player_info, resolve_type,
     unique_type_id, user_icons_dir, write_icon_type,
 )
 from hexmap.ui.icon_dialogs import IconDialog, IconTypeDialog
@@ -27,6 +27,7 @@ class IconController:
         self.images = IconImages()
         self.library, self.library_problems = load_library()
         self.layer = IconLayer(self.images, lambda: self.library, lambda action: self.window.do(action))
+        self.layer.place_owner = lambda: self.owner_combo.currentData()
         self._world = None
         view = window.map_view
         view.overlays.append(self.layer)
@@ -60,6 +61,12 @@ class IconController:
         self.palette.setMinimumHeight(150)
         self.palette.itemClicked.connect(self._on_palette_click)
         pl.addWidget(self.palette)
+        owner_row = QHBoxLayout()
+        owner_row.addWidget(QLabel("Owner"))
+        self.owner_combo = QComboBox()
+        self.owner_combo.setToolTip("New icons you place get this owner")
+        owner_row.addWidget(self.owner_combo, 1)
+        pl.addLayout(owner_row)
         self.place_hint = QLabel("Pick a type, then click hexes to place it.")
         self.place_hint.setWordWrap(True)
         pl.addWidget(self.place_hint)
@@ -132,8 +139,25 @@ class IconController:
         elif self.layer.selected_id is not None and icon_by_id(self.world, self.layer.selected_id) is None:
             self.layer.select(None)
         self._refresh_palette()
+        self._refresh_owner_combo()
         self._refresh_hex_list()
         self.view.update()
+
+    def _refresh_owner_combo(self) -> None:
+        """'No owner' plus every player; keeps the choice unless that player is gone."""
+        current = self.owner_combo.currentData()
+        self.owner_combo.blockSignals(True)
+        self.owner_combo.clear()
+        self.owner_combo.addItem("No owner", None)
+        for pid, name, colour in player_choices(self.world):
+            pm = QPixmap(12, 12)
+            pm.fill(QColor(colour))
+            self.owner_combo.addItem(QIcon(pm), name, pid)
+        self.owner_combo.setCurrentIndex(max(0, self.owner_combo.findData(current)))
+        self.owner_combo.blockSignals(False)
+
+    def set_place_owner(self, player_id: str | None) -> None:
+        self.owner_combo.setCurrentIndex(max(0, self.owner_combo.findData(player_id)))
 
     def before_save(self) -> None:
         embed_used_types(self.world, self.library)
@@ -235,7 +259,8 @@ class IconController:
         self._refresh_palette()
         t = self.types().get(tid) if tid else None
         if t:
-            self.place_hint.setText(f"Placing {t.name}: click hexes. Click it again or press Esc to stop.")
+            owner = self.owner_combo.currentText() if self.owner_combo.currentData() else "no owner"
+            self.place_hint.setText(f"Placing {t.name} ({owner}): click hexes. Click it again or press Esc to stop.")
             self.window.statusBar().showMessage(f"Placing {t.name}. Esc to stop.")
         else:
             self.place_hint.setText("Pick a type, then click hexes to place it.")
