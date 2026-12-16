@@ -7,6 +7,7 @@ are refused with a clear message instead of being half-read.
 
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import os
@@ -29,7 +30,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 
 _KNOWN_KEYS = {
     "format", "format_version", "app_version", "width", "height", "orientation", "wrap",
-    "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players",
+    "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players", "pattern_images",
     "icon_types",
 }
 
@@ -68,9 +69,24 @@ def world_to_dict(world: World) -> dict:
             "icons": [i.to_dict() for i in world.icons],
             "icon_types": [t.to_dict() for t in world.icon_types.values()],
             "players": world.players,
+            "pattern_images": {
+                k: base64.b64encode(v).decode("ascii") for k, v in _used_patterns(world).items()
+            },
         }
     )
     return doc
+
+
+def _used_patterns(world: World) -> dict[str, bytes]:
+    from hexmap.model.patterns import pattern_bytes
+
+    out = {}
+    for t in world.terrain_types.values():
+        if t.pattern and t.pattern not in out:
+            data = pattern_bytes(t.pattern, world.pattern_images)
+            if data:
+                out[t.pattern] = data
+    return out
 
 
 def upgrade(doc: dict) -> dict:
@@ -117,10 +133,13 @@ def world_from_dict(doc: dict) -> World:
         world.icons = [Icon.from_dict(i) for i in doc.get("icons", [])]
         world.icon_types = {t.id: t for t in (IconType.from_dict(d) for d in doc.get("icon_types", []))}
         world.players = list(doc.get("players", []))
+        world.pattern_images = {
+            k: base64.b64decode(v) for k, v in (doc.get("pattern_images") or {}).items()
+        }
         world.extra = {k: v for k, v in doc.items() if k not in _KNOWN_KEYS}
     except WorldFileError:
         raise
-    except (KeyError, TypeError, ValueError, IndexError) as exc:
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
         raise WorldFileError(f"The world file is damaged: {exc}") from exc
     return world
 

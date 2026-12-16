@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
-    QComboBox, QDockWidget, QFileDialog, QFormLayout, QGroupBox, QLabel, QListWidget,
-    QMainWindow, QMessageBox, QPushButton, QSpinBox, QToolBar, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QDockWidget, QFileDialog, QFormLayout, QGridLayout,
+    QGroupBox, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
+    QScrollArea, QSpinBox, QToolBar, QVBoxLayout, QWidget,
 )
 
 from hexmap.model import rules
@@ -16,15 +18,18 @@ from hexmap.model.actions import (
     MAP, Action, CompoundAction, History, ResizeAction, SetOrientationAction,
     SetRoundAction, SetSettingsAction, SetWrapAction,
 )
+from hexmap.model import autosave
 from hexmap.model.app_settings import AppDefaults, load_defaults, save_defaults
 from hexmap.model.coords import format_coord
 from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, save_world
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
 from hexmap.ui.icon_panel import IconController
-from hexmap.ui.map_view import MapView
+from hexmap.ui.map_view import MAX_RADIUS, MapView, Tool
+from hexmap.ui.terrain_dialog import TerrainTypesDialog, swatch
 
 FILE_FILTER = f"Hexmap worlds (*{FILE_EXTENSION});;All files (*)"
+AUTOSAVE_CHECK_MS = 15_000
 
 
 class MainWindow(QMainWindow):
@@ -46,7 +51,13 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.hover_label)
         self.map_view.hexHovered.connect(self._on_hover)
         self.map_view.hexSelected.connect(self._show_selected)
+        self.map_view.terrainPicked.connect(self.pick_terrain)
         self.resize(1280, 820)
+        self._autosave_changes = 0
+        self._autosave_time = time.monotonic()
+        self.autosave_timer = QTimer(self)
+        self.autosave_timer.timeout.connect(self.autosave_if_due)
+        self.autosave_timer.start(AUTOSAVE_CHECK_MS)
         self.set_world(self._new_world_from_defaults(), None)
 
     # ---- construction ----------------------------------------------------------
@@ -54,13 +65,51 @@ class MainWindow(QMainWindow):
         side = QWidget()
         lay = QVBoxLayout(side)
         tools = QGroupBox("Tools")
-        tl = QVBoxLayout(tools)
-        select_btn = QPushButton("Select")
-        select_btn.setCheckable(True)
-        select_btn.setChecked(True)
-        tl.addWidget(select_btn)
-        tl.addWidget(QLabel("Terrain painting arrives in stage 2."))
+        grid = QGridLayout(tools)
+        self.tool_group = QButtonGroup(self)
+        self.tool_buttons: dict[Tool, QPushButton] = {}
+        for n, (tool, text, tip) in enumerate((
+            (Tool.SELECT, "Select", "Click a hex to see its details (Esc)"),
+            (Tool.BRUSH, "Brush", "Click or drag to paint (B)"),
+            (Tool.FILL, "Fill", "Change a connected area of the same terrain (F)"),
+            (Tool.RECTANGLE, "Rectangle", "Drag a box to paint every hex inside it (R)"),
+        )):
+            b = QPushButton(text)
+            b.setCheckable(True)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, t=tool: self.set_tool(t))
+            self.tool_group.addButton(b)
+            self.tool_buttons[tool] = b
+            grid.addWidget(b, n // 2, n % 2)
+        self.tool_buttons[Tool.SELECT].setChecked(True)
+        grid.addWidget(QLabel("Brush size"), 2, 0)
+        self.radius_spin = QSpinBox()
+        self.radius_spin.setRange(0, MAX_RADIUS)
+        self.radius_spin.setSpecialValueText("1 hex")
+        self.radius_spin.setPrefix("radius ")
+        self.radius_spin.setToolTip("Brush radius in hexes. Shortcuts: [ and ]")
+        self.radius_spin.valueChanged.connect(self.map_view.set_brush_radius)
+        grid.addWidget(self.radius_spin, 2, 1)
+        self.only_over_check = QCheckBox("Only paint over")
+        self.only_over_combo = QComboBox()
+        self.only_over_combo.setEnabled(False)
+        self.only_over_check.toggled.connect(self.only_over_combo.setEnabled)
+        self.only_over_check.toggled.connect(self._update_only_over)
+        self.only_over_combo.currentIndexChanged.connect(self._update_only_over)
+        grid.addWidget(self.only_over_check, 3, 0)
+        grid.addWidget(self.only_over_combo, 3, 1)
         lay.addWidget(tools)
+
+        terrain = QGroupBox("Terrain")
+        tl = QVBoxLayout(terrain)
+        self.terrain_list = QListWidget()
+        self.terrain_list.setToolTip("Pick a terrain to paint with. Right-click a hex on the map to pick up its terrain.")
+        self.terrain_list.itemClicked.connect(self._on_terrain_clicked)
+        tl.addWidget(self.terrain_list)
+        edit_terrain = QPushButton("Edit terrain types…")
+        edit_terrain.clicked.connect(self.edit_terrain_types)
+        tl.addWidget(edit_terrain)
+        lay.addWidget(terrain, 1)
 
         info = QGroupBox("Selected hex")
         form = QFormLayout(info)
@@ -76,6 +125,7 @@ class MainWindow(QMainWindow):
         self.player_list = QListWidget()
         self.player_list.setEnabled(False)
         pl.addWidget(self.player_list)
+        self.player_list.setMaximumHeight(90)
         lay.addWidget(players)
 
         world_box = QGroupBox("World")
@@ -87,13 +137,16 @@ class MainWindow(QMainWindow):
         wf.addRow("Orientation", self.orient_label)
         wf.addRow("Wrap-around", self.wrap_label)
         lay.addWidget(world_box)
-        lay.addStretch(1)
 
+        scroll = QScrollArea()
+        scroll.setWidget(side)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
         dock = QDockWidget("Sidebar")
         dock.setObjectName("sidebar")
         dock.setFeatures(QDockWidget.DockWidgetMovable)
-        dock.setWidget(side)
-        dock.setMinimumWidth(230)
+        dock.setWidget(scroll)
+        dock.setMinimumWidth(260)
         self.addDockWidget(Qt.LeftDockWidgetArea, dock)
 
     def _build_toolbar(self) -> None:
@@ -134,6 +187,17 @@ class MainWindow(QMainWindow):
         self.undo_action = self._act(e, "&Undo", self.undo, "Ctrl+Z")
         self.redo_action = self._act(e, "&Redo", self.redo, "Ctrl+Y")
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
+        e.addSeparator()
+        self._act(e, "Edit &terrain types…", self.edit_terrain_types)
+
+        t = mb.addMenu("&Tools")
+        self._act(t, "&Select", lambda: self.set_tool(Tool.SELECT), "Esc")
+        self._act(t, "&Brush", lambda: self.set_tool(Tool.BRUSH), "B")
+        self._act(t, "&Fill", lambda: self.set_tool(Tool.FILL), "F")
+        self._act(t, "&Rectangle", lambda: self.set_tool(Tool.RECTANGLE), "R")
+        t.addSeparator()
+        self._act(t, "Smaller brush", lambda: self.radius_spin.setValue(self.radius_spin.value() - 1), "[")
+        self._act(t, "Larger brush", lambda: self.radius_spin.setValue(self.radius_spin.value() + 1), "]")
 
         m = mb.addMenu("&Map")
         self._act(m, "&Resize…", self.resize_map)
@@ -165,7 +229,9 @@ class MainWindow(QMainWindow):
         self.path = path
         self.history = History(world)  # a new world gets a fresh, empty undo history
         self.history.subscribe(self._on_world_changed)
-        self.map_view.set_world(world)
+        self.map_view.set_world(world, self.history)
+        self._autosave_changes = self.history.changes
+        self._autosave_time = time.monotonic()
         self._refresh_all()
 
     def _maybe_save(self) -> bool:
@@ -242,8 +308,88 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._maybe_save():
             event.accept()
+            autosave.mark_clean_exit()
         else:
             event.ignore()
+
+    # ---- autosave ---------------------------------------------------------------
+    def autosave_if_due(self, force: bool = False) -> Path | None:
+        """Write a backup if the world changed and the autosave interval has passed."""
+        if self.history.changes == self._autosave_changes:
+            return None
+        due = time.monotonic() - self._autosave_time >= self.world.settings.autosave_minutes * 60
+        if not (due or force):
+            return None
+        name = self.path.stem if self.path else "untitled"
+        try:
+            path = autosave.write_backup(self.world, name, self.world.settings.autosave_keep)
+        except OSError as exc:
+            self.statusBar().showMessage(f"Autosave failed: {exc}", 8000)
+            return None
+        self._autosave_changes = self.history.changes
+        self._autosave_time = time.monotonic()
+        self.statusBar().showMessage("Autosaved a backup", 3000)
+        return path
+
+    def offer_restore(self) -> bool:
+        """At startup: if the last run did not close cleanly, offer the newest backup."""
+        crashed = autosave.previous_run_crashed()
+        autosave.mark_running()
+        backups = autosave.list_backups() if crashed else []
+        if not backups:
+            return False
+        newest = backups[0]
+        r = QMessageBox.question(
+            self, "Restore backup",
+            "The app did not close properly last time.\n\n"
+            f"Restore the newest autosave backup ({newest.name})?",
+        )
+        if r != QMessageBox.Yes:
+            return False
+        try:
+            world = load_world(newest)
+        except WorldFileError as exc:
+            QMessageBox.critical(self, "Could not restore backup", str(exc))
+            return False
+        self.set_world(world, None)
+        self.history.mark_dirty()  # it has not been saved as a world file yet
+        self._refresh_title()
+        return True
+
+    # ---- painting -----------------------------------------------------------------
+    def set_tool(self, tool: Tool) -> None:
+        if tool is not Tool.SELECT and self.map_view.terrain_id is None:
+            first = next(iter(self.world.terrain_types))
+            self.select_terrain(first)
+        self.icons.layer.set_placing(None, self.map_view)  # any tool choice stops placing icons
+        self.map_view.set_tool(tool)
+        self.tool_buttons[tool].setChecked(True)
+
+    def select_terrain(self, terrain_id: str) -> None:
+        self.map_view.terrain_id = terrain_id
+        for n in range(self.terrain_list.count()):
+            item = self.terrain_list.item(n)
+            if item.data(Qt.UserRole) == terrain_id:
+                self.terrain_list.setCurrentItem(item)
+
+    def _on_terrain_clicked(self, item: QListWidgetItem) -> None:
+        self.select_terrain(item.data(Qt.UserRole))
+        if self.map_view.tool is Tool.SELECT:
+            self.set_tool(Tool.BRUSH)  # picking a terrain turns the mouse into a brush
+
+    def pick_terrain(self, terrain_id: str) -> None:
+        """Eyedropper: right-click a hex to pick up its terrain."""
+        if terrain_id not in self.world.terrain_types:
+            return
+        self.select_terrain(terrain_id)
+        name = self.world.terrain_types[terrain_id].name
+        self.statusBar().showMessage(f"Picked up {name}", 3000)
+
+    def _update_only_over(self, *_) -> None:
+        self.map_view.only_over = self.only_over_combo.currentData() if self.only_over_check.isChecked() else None
+
+    def edit_terrain_types(self) -> None:
+        TerrainTypesDialog(self.world, self.do, self).exec()
 
     # ---- edits ------------------------------------------------------------------
     def do(self, action: Action) -> None:
@@ -343,12 +489,14 @@ class MainWindow(QMainWindow):
             self.do(SetRoundAction(value))
 
     # ---- refresh ----------------------------------------------------------------
-    def _on_world_changed(self, affects: frozenset) -> None:
+    def _on_world_changed(self, affects: frozenset, action: Action) -> None:
         if MAP in affects:
-            self.map_view.invalidate()
-        self._refresh_all(map_changed=MAP in affects)
+            self.map_view.invalidate(action.changed_hexes)
+        self._refresh_all(terrain_types_changed=action.changed_hexes is None)
 
-    def _refresh_all(self, map_changed: bool = True) -> None:
+    def _refresh_all(self, terrain_types_changed: bool = True) -> None:
+        if terrain_types_changed:
+            self._refresh_terrain_lists()
         self.round_spin.blockSignals(True)
         self.round_spin.setValue(self.world.round)
         self.round_spin.blockSignals(False)
@@ -357,6 +505,29 @@ class MainWindow(QMainWindow):
         self._refresh_undo()
         self._refresh_title()
         self.icons.refresh()
+
+    def _refresh_terrain_lists(self) -> None:
+        w = self.world
+        current = self.map_view.terrain_id
+        if current not in w.terrain_types:
+            current = self.map_view.terrain_id = None
+        only = self.only_over_combo.currentData()
+        self.terrain_list.clear()
+        self.only_over_combo.blockSignals(True)
+        self.only_over_combo.clear()
+        for t in w.terrain_types.values():
+            tip = f"{t.name}: default vision cost {'impassable' if t.vision_cost >= 99 else f'{t.vision_cost:g}'}"
+            item = QListWidgetItem(swatch(t.color), t.name)
+            item.setData(Qt.UserRole, t.id)
+            item.setToolTip(tip)
+            self.terrain_list.addItem(item)
+            if t.id == current:
+                self.terrain_list.setCurrentItem(item)
+            self.only_over_combo.addItem(swatch(t.color), t.name, t.id)
+        idx = self.only_over_combo.findData(only)
+        self.only_over_combo.setCurrentIndex(max(0, idx))
+        self.only_over_combo.blockSignals(False)
+        self._update_only_over()
 
     def _refresh_world_info(self) -> None:
         w = self.world

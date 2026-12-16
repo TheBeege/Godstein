@@ -116,6 +116,7 @@ class World:
         self.icons: list[Icon] = []
         self.icon_types: dict = {}  # id -> IconType: copies of the icon types this world uses
         self.players: list[dict] = []  # filled in by stage 4
+        self.pattern_images: dict[str, bytes] = {}  # copies of the pattern files this world uses
         self.extra: dict = {}  # data from newer files that this version does not use
 
     # ---- terrain -------------------------------------------------------------

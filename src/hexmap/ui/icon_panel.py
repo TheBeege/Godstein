@@ -114,7 +114,7 @@ class IconController:
         self.edit_action = act("&Edit selected icon…", lambda: self.edit_icon(), "Ctrl+E")
         self.hide_action = act("Toggle &hidden", self.toggle_hidden, "Ctrl+H")
         self.delete_action = act("&Delete selected icon", self.delete_icon, QKeySequence.Delete)
-        self.stop_action = act("&Stop placing icons", lambda: self.layer.set_placing(None, self.view), "Esc")
+        self.stop_action = act("&Stop placing icons (Esc)", lambda: self.layer.set_placing(None, self.view))
         m.addSeparator()
         act("&Add icon type from image…", self.import_type)
         act("Edit icon &type…", self.edit_type)
@@ -220,7 +220,16 @@ class IconController:
     # ---- events -----------------------------------------------------------------------
     def _on_palette_click(self, item) -> None:
         tid = item.data(Qt.UserRole)
-        self.layer.set_placing(None if tid == self.layer.placing else tid, self.view)
+        if tid == self.layer.placing:
+            self.layer.set_placing(None, self.view)
+        else:
+            self._start_placing(tid)
+
+    def _start_placing(self, tid: str) -> None:
+        from hexmap.ui.map_view import Tool
+
+        self.window.set_tool(Tool.SELECT)  # placing icons replaces any terrain tool
+        self.layer.set_placing(tid, self.view)
 
     def _on_placing_changed(self, tid) -> None:
         self._refresh_palette()
@@ -287,7 +296,7 @@ class IconController:
             QMessageBox.warning(self.window, "Could not save icon", str(exc))
             return
         self.reload_library(quiet=True)
-        self.layer.set_placing(t.id, self.view)
+        self._start_placing(t.id)
 
     def edit_type(self) -> None:
         item = self.palette.currentItem()

@@ -1,0 +1,86 @@
+"""Drawing hexes: terrain colour plus its pattern, tinted a shade of that colour."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPolygonF
+
+from hexmap.model.geometry import Orientation, hex_corners
+from hexmap.model.patterns import pattern_bytes
+from hexmap.model.terrain import TerrainType
+from hexmap.model.world import World
+
+PATTERN_MIN_SIZE = 4.0  # below this hex size (px) patterns are too small to see
+
+
+def hex_polygon(cx: float, cy: float, orientation: Orientation, size: float) -> QPolygonF:
+    return QPolygonF([QPointF(x, y) for x, y in hex_corners(cx, cy, orientation, size)])
+
+
+def pattern_shade(colour: QColor) -> QColor:
+    """A slightly darker shade on light terrain, a lighter one on dark terrain."""
+    lum = 0.299 * colour.red() + 0.587 * colour.green() + 0.114 * colour.blue()
+    return colour.darker(135) if lum > 110 else colour.lighter(160)
+
+
+def text_colour(fill: QColor) -> QColor:
+    lum = 0.299 * fill.red() + 0.587 * fill.green() + 0.114 * fill.blue()
+    return QColor(20, 20, 20) if lum > 140 else QColor(240, 240, 240)
+
+
+class TerrainPainter:
+    """Caches each terrain's colour and tinted pattern brush for one hex size."""
+
+    def __init__(self, world: World, size: float) -> None:
+        self.world = world
+        self.size = size
+        self.patterns_on = world.settings.patterns_enabled and size >= PATTERN_MIN_SIZE
+        self._fills: dict[str, QColor] = {}
+        self._brushes: dict[str, QBrush | None] = {}
+        self._masks: dict[str, QImage | None] = {}
+
+    def fill(self, t: TerrainType) -> QColor:
+        c = self._fills.get(t.id)
+        if c is None:
+            c = self._fills[t.id] = QColor(t.color)
+        return c
+
+    def _mask(self, pattern_id: str) -> QImage | None:
+        if pattern_id not in self._masks:
+            img = None
+            data = pattern_bytes(pattern_id, self.world.pattern_images)
+            if data:
+                loaded = QImage.fromData(data)
+                if not loaded.isNull():
+                    img = loaded.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+            self._masks[pattern_id] = img
+        return self._masks[pattern_id]
+
+    def pattern_brush(self, t: TerrainType) -> QBrush | None:
+        if not (self.patterns_on and t.pattern):
+            return None
+        if t.id in self._brushes:
+            return self._brushes[t.id]
+        brush = None
+        mask = self._mask(t.pattern)
+        if mask is not None:
+            px = max(4, round(self.size * 2))  # one tile is about one hex across
+            tile = mask.scaled(px, px, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            p = QPainter(tile)
+            p.setCompositionMode(QPainter.CompositionMode_SourceIn)
+            p.fillRect(tile.rect(), pattern_shade(self.fill(t)))
+            p.end()
+            brush = QBrush(tile)
+        self._brushes[t.id] = brush
+        return brush
+
+    def draw_hex(self, p: QPainter, t: TerrainType, poly: QPolygonF) -> None:
+        p.setBrush(self.fill(t))
+        p.drawPolygon(poly)
+        brush = self.pattern_brush(t)
+        if brush is not None:
+            pen = p.pen()
+            p.setPen(Qt.NoPen)
+            p.setBrush(brush)
+            p.drawPolygon(poly)
+            p.setPen(pen)

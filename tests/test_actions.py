@@ -104,7 +104,7 @@ def test_listeners_hear_what_changed():
     w = World(10, 10)
     h = History(w)
     seen = []
-    h.subscribe(seen.append)
+    h.subscribe(lambda affects, action: seen.append(affects))
     h.push(SetRoundAction(2))
     h.push(SetTerrainAction([(0, 0)], "forest"))
     assert "round" in seen[0] and "map" not in seen[0]

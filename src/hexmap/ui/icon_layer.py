@@ -211,6 +211,8 @@ class IconLayer(QObject):
             view.selected = hexpos
             view.hexSelected.emit(hexpos)
             return True
+        if getattr(getattr(view, "tool", None), "value", "select") != "select":
+            return False  # a terrain tool is in use
         icon = self.icon_at(view, pos)
         if icon is not None:
             self._drag_id = icon.id
@@ -243,6 +245,8 @@ class IconLayer(QObject):
 
     def mouse_double_click(self, view, event) -> bool:
         if event.button() != Qt.LeftButton or self.placing:
+            return False
+        if getattr(getattr(view, "tool", None), "value", "select") != "select":
             return False
         icon = self.icon_at(view, event.position())
         if icon is None:

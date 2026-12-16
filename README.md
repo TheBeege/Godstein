@@ -4,7 +4,9 @@ A desktop app for a game master to build and run a hexmap world for a board game
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
-## Status: stage 1
+## Status: stages 1 to 3
+
+**Stage 1 – map, view and files**
 
 - Main window with a sidebar, the map area, a round counter and the vision view selector.
 - New worlds from 10×10 up to 300×300 hexes (default 100×75, flat side up, all ocean).
@@ -15,9 +17,41 @@ built in the stages that spec lists.
 - Wrap-around setting (*Map → Wrap-around*), which offers to add a column or row when the hexes would not line up.
 - World settings, with "Save as default for new worlds".
 - Saving and opening worlds as one `.hexworld` file with a format version.
-- Undo and redo (Ctrl+Z / Ctrl+Y) for every change, through one action system that later stages build on.
 
-Terrain painting, icons, players, vision, memory and exports arrive in stages 2 to 6.
+**Stage 2 – terrain and painting**
+
+- Terrain palette in the sidebar. Picking a terrain turns the mouse into a brush.
+- Tools: **Brush** (B) with a radius of 1 hex up to 10, changed with `[` and `]` and shown as an outline; **Fill** (F) for a connected area; **Rectangle** (R) to drag a box; **Select** (Esc).
+- **Eyedropper:** right-click a hex (without dragging) to pick up its terrain. Right-drag still pans.
+- **Only paint over** limits every tool to one terrain type.
+- Brushes and fill follow wrap-around across the map edges.
+- *Edit → Edit terrain types…* edits name, colour, pattern and default vision cost, adds new types and deletes them. Deleted terrain becomes Corrupted land, which can be edited but not deleted.
+- Terrain patterns are drawn in a shade of the terrain colour and can be turned off in *Map → World settings*. Add your own with *Add pattern file…* in the terrain dialog, or by putting images in the patterns folder (below). A world file keeps a copy of the patterns it uses.
+- Every stroke, fill and rectangle is one undo step (Ctrl+Z / Ctrl+Y); terrain type edits undo too.
+- **Autosave** writes a backup every 5 minutes (change it in World settings) when something changed, and keeps the newest 5. If the app did not close properly, it offers the newest backup at the next start.
+
+**Stage 3 – icons**
+
+- The **Icons** box in the sidebar lists the icon types (the 16 from the spec to start with). Click one, then click hexes to place it; click it again, press Esc or pick a terrain tool to stop. New icons start hidden or visible according to their type.
+- Several icons in one hex sit in a small grid so they never overlap. Click an icon to select it, drag it to another hex to move it, double-click it (or *Edit…*) to edit it.
+- **Icons in selected hex** lists every icon in the hex you clicked, with its owners, and has *Edit…*, *Hide/Show* and *Delete* (also *Icons* menu: Ctrl+E, Ctrl+H, Delete).
+- The edit dialog changes the type (keeping name, notes, owners and the rest), name, notes, hidden, the icon's own vision bonus, and owners. Any owner can be removed, including the last one.
+- Visible icons are drawn in black and hidden ones in purple, with a thin white outline. Owner names are written under icons in each player's colour; zoomed out, they become dots in the player colour, and further out the icons are hidden too. An icon type whose image is missing is drawn as an empty hexagon.
+- **Custom icons:** *Add type…* picks an image (SVG, PNG, JPG…) and its settings: name, shape group, hidden by default, gives vision, show owners on exports, vision bonus. It is saved to your icons folder. You can also put an image plus a settings file there yourself (copy one from `src/hexmap/data/icons/`), then use *Icons → Reload icons folder*. *Edit type…* changes a type for this world, and optionally for all worlds.
+- A world file keeps a copy of every icon type it uses, image included, so it opens the same on another computer.
+- Placing, moving, editing, deleting and type edits are all undoable.
+- Owners are stored as player ids. Players are added in stage 4, so until then the owner list in the edit dialog is empty.
+
+Players, vision, memory and exports arrive in stages 4 to 6.
+
+## Where the app keeps its files
+
+- Defaults for new worlds: `defaults.json`
+- Your own pattern images: `patterns/`
+- Your own icon types: `icons/` (an image and a `.json` settings file each)
+- Autosave backups: `autosave/`
+
+all inside `%APPDATA%\Hexmap` on Windows and `~/.config/hexmap` on Linux.
 
 ## Running it
 
@@ -69,7 +103,7 @@ On a Linux machine without a display, run `QT_QPA_PLATFORM=offscreen pytest`.
 
 - `src/hexmap/model/` – the world, geometry, actions (undo/redo), rules and file format. No Qt here, so it is easy to test.
 - `src/hexmap/ui/` – the PySide6 window, map view and dialogs.
-- `src/hexmap/data/` – default terrain types as data.
+- `src/hexmap/data/` – default terrain types and built-in pattern tiles (regenerate the tiles with `python tools/make_patterns.py`).
 - `tests/` – pytest tests, including offscreen smoke tests of the window.
 
 ## World file format

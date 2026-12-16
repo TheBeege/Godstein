@@ -11,17 +11,14 @@ from hexmap.model.geometry import hex_center  # noqa: E402
 from hexmap.model.icons import icon_slots, icons_at, user_icons_dir  # noqa: E402
 from hexmap.model.world import Icon, World  # noqa: E402
 from hexmap.ui import icon_panel  # noqa: E402
-from hexmap.ui.main_window import MainWindow  # noqa: E402
+from hexmap.ui.map_view import Tool  # noqa: E402
 
 
 @pytest.fixture
-def window(qtbot, monkeypatch):
+def window(window, monkeypatch):
     # A quick second click is a double click, which opens the editor: never block on it.
     monkeypatch.setattr(icon_panel.IconDialog, "exec", lambda self: QDialog.Rejected)
-    w = MainWindow()
-    qtbot.addWidget(w)
-    w.show()
-    qtbot.waitExposed(w)
+    w = window
     w.set_world(World(12, 10), None)
     w.map_view.scale = 40.0
     w.map_view.offset = QPointF(10, 10)
@@ -164,3 +161,13 @@ def test_renders_icons_at_every_zoom(window, zoom):
     window.icons.refresh()
     window.map_view.zoom_by(zoom)
     window.map_view.grab()  # paints without error
+
+
+def test_terrain_tool_and_icon_placing_exclude_each_other(window, qtbot):
+    pick_palette(window, "town")
+    window.set_tool(Tool.BRUSH)
+    assert window.icons.layer.placing is None
+    qtbot.mouseClick(window.map_view, Qt.LeftButton, pos=hex_point(window, 2, 2))
+    assert window.world.icons == []  # the brush painted, it did not place an icon
+    pick_palette(window, "town")
+    assert window.map_view.tool is Tool.SELECT

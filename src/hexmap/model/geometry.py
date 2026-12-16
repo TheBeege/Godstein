@@ -97,3 +97,27 @@ def visible_range(
         c0, c1 = math.floor(x0 / SQRT3) - 1, math.ceil(x1 / SQRT3)
         r0, r1 = math.floor((y0 - 2) / 1.5), math.ceil(y1 / 1.5)
     return max(0, c0), max(0, r0), min(width - 1, c1), min(height - 1, r1)
+
+
+# ---- cube coordinates, distance and neighbours ---------------------------------
+def offset_to_cube(col: int, row: int, orientation: Orientation) -> tuple[int, int, int]:
+    if orientation is Orientation.FLAT:
+        q = col
+        r = row - (col - (col & 1)) // 2
+    else:
+        q = col - (row - (row & 1)) // 2
+        r = row
+    return q, r, -q - r
+
+
+def cube_to_offset(q: int, r: int, orientation: Orientation) -> tuple[int, int]:
+    if orientation is Orientation.FLAT:
+        return q, r + (q - (q & 1)) // 2
+    return q + (r - (r & 1)) // 2, r
+
+
+CUBE_DIRECTIONS = ((1, -1, 0), (1, 0, -1), (0, 1, -1), (-1, 1, 0), (-1, 0, 1), (0, -1, 1))
+
+
+def cube_distance(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]), abs(a[2] - b[2]))
