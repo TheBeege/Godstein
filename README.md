@@ -48,7 +48,7 @@ built in the stages that spec lists.
 - Make a player an owner in the icon's *Edit…* dialog.
 - **Vision** spreads from every vision-giving icon a player owns, paying each hex's cost to see *past* it, with the icon's own hex free. Impassable hexes (99) are seen but not seen past. Icon vision bonuses add to the range and can go above 15. Scouts also reveal every icon in their range, hidden ones included. Players always see the hexes of icons they own.
 - Vision is recalculated by **Recalculate vision** in the toolbar, when the round counter goes up, when a world is opened, and when an owner, an icon or a player is removed. After other changes the toolbar says *Vision may be out of date*.
-- **Vision view:** pick a player in the toolbar to see only what they see: hexes outside their vision are covered, and only the icons they can see are drawn (visible icons in vision, hidden icons they own or their scouts found). Owner names follow each icon type's *show owners* setting, and a player always sees their own name. *All (GM view)* shows everything.
+- **Vision view:** pick a player in the toolbar to see only what they see: hexes outside their vision are drawn as blank white hexes with a thin grey outline (print-friendly; exports will match), and only the icons they can see are drawn (visible icons in vision, hidden icons they own or their scouts found). Owner names follow each icon type's *show owners* setting, and a player always sees their own name. *All (GM view)* shows everything.
 - Every worked example from the spec is an automated test (`tests/test_vision.py`).
 
 Map memory and exports arrive in stages 5 and 6.

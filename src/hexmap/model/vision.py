@@ -23,6 +23,11 @@ from hexmap.model.world import World
 
 Hex = tuple[int, int]
 
+# How hexes a player has neither seen nor remembered are drawn, on screen and in
+# exports: white with a thin light grey outline, so player maps print well.
+UNKNOWN_FILL_HEX = "#FFFFFF"
+UNKNOWN_OUTLINE_HEX = "#C8C8C8"
+
 
 @dataclass
 class PlayerVision:

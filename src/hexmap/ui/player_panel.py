@@ -4,7 +4,7 @@ Recalculate vision, and the fog drawn over hexes the chosen player cannot see.""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
     QVBoxLayout,
@@ -16,11 +16,14 @@ from hexmap.model.players import (
     AddPlayerAction, DeletePlayerAction, EditPlayerAction, Player, icons_owned_by_count, next_colour,
     next_player_id, player_by_id,
 )
-from hexmap.model.vision import calculate_vision, icon_seen_by, owners_shown_to
+from hexmap.model.vision import UNKNOWN_FILL_HEX, UNKNOWN_OUTLINE_HEX, calculate_vision, icon_seen_by, owners_shown_to
 from hexmap.ui.player_dialog import PlayerDialog
 from hexmap.ui.render import hex_polygon
 
-FOG = QColor(30, 30, 36)
+# Unknown hexes are white with a thin light grey outline, so player maps print well
+# (spec section 6). Exports use the same colours.
+UNKNOWN_FILL = QColor(UNKNOWN_FILL_HEX)
+UNKNOWN_OUTLINE = QColor(UNKNOWN_OUTLINE_HEX)
 FOG_CACHE_MAX_PX = 4096
 # Actions after which the players who lost an owner or an icon get their vision recalculated.
 _RECALC_AFTER = (DeleteIconsAction, RemovePlayerOwnershipAction, DeletePlayerAction)
@@ -33,7 +36,7 @@ def _swatch(colour: str, size: int = 14) -> QPixmap:
 
 
 class VisionOverlay:
-    """Covers every hex the selected player cannot see."""
+    """Draws every hex the selected player cannot see as a blank white hex."""
 
     def __init__(self, controller: "PlayerController") -> None:
         self.c = controller
@@ -62,27 +65,29 @@ class VisionOverlay:
         else:
             s, ox, oy = view.scale, view.offset.x(), view.offset.y()
             c0, r0, c1, r1 = visible_range(-ox, -oy, view.width() - ox, view.height() - oy, w.width, w.height, w.orientation, s)
-            p.setPen(Qt.NoPen)
-            p.setBrush(FOG)
-            p.setRenderHint(QPainter.Antialiasing, False)
+            p.setPen(QPen(UNKNOWN_OUTLINE, 1.0))
+            p.setBrush(UNKNOWN_FILL)
+            p.setRenderHint(QPainter.Antialiasing, True)
             for r in range(r0, r1 + 1):
                 for c in range(c0, c1 + 1):
                     if (c, r) not in hexes:
                         cx, cy = hex_center(c, r, w.orientation, s)
-                        p.drawPolygon(hex_polygon(cx + ox, cy + oy, w.orientation, s * 1.02))
+                        p.drawPolygon(hex_polygon(cx + ox, cy + oy, w.orientation, s))
         p.restore()
 
     def _build(self, w, hexes, s: float, bw: float, bh: float) -> None:
         img = QImage(max(1, int(bw * s) + 1), max(1, int(bh * s) + 1), QImage.Format_ARGB32_Premultiplied)
         img.fill(Qt.transparent)
         p = QPainter(img)
-        p.setPen(Qt.NoPen)
-        p.setBrush(FOG)
-        for r in range(w.height):  # fog everywhere on the map...
+        p.setRenderHint(QPainter.Antialiasing, True)
+        # zoomed out the outline is a hairline, so the map still reads as hexes
+        p.setPen(QPen(UNKNOWN_OUTLINE, max(0.5, s * 0.06)))
+        p.setBrush(UNKNOWN_FILL)
+        for r in range(w.height):
             for c in range(w.width):
                 if (c, r) not in hexes:
                     cx, cy = hex_center(c, r, w.orientation, s)
-                    p.drawPolygon(hex_polygon(cx, cy, w.orientation, s * 1.03))
+                    p.drawPolygon(hex_polygon(cx, cy, w.orientation, s))
         p.end()
         self._img, self._img_scale = img, s
 
