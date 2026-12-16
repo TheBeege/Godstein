@@ -19,13 +19,13 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: pip install . pyinstaller
       - run: python packaging/build.py exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hexmap-windows
           path: dist/*.exe
@@ -40,8 +40,8 @@ jobs:
         runner: [ubuntu-22.04, ubuntu-22.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Qt libraries for the self-test
@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo apt-get install -y ./dist/*.deb
           QT_QPA_PLATFORM=offscreen HEXMAP_CONFIG_DIR="$RUNNER_TEMP/cfg" hexmap --self-test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hexmap-linux-${{ runner.arch }}
           path: dist/*.deb
@@ -63,7 +63,7 @@ jobs:
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
