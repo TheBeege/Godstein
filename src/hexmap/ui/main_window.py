@@ -24,6 +24,7 @@ from hexmap.model.coords import format_coord
 from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, save_world
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
+from hexmap.model.memory import advance_round_action
 from hexmap.ui.icon_panel import IconController
 from hexmap.ui.player_panel import PlayerController
 from hexmap.ui.map_view import MAX_RADIUS, MapView, Tool
@@ -486,10 +487,14 @@ class MainWindow(QMainWindow):
 
     def _on_round_changed(self, value: int) -> None:
         if self.world and value != self.world.round:
-            advancing = value > self.world.round
-            self.do(SetRoundAction(value))
-            if advancing:
-                self.players.recalculate()  # vision is recalculated when the round advances
+            if value > self.world.round:
+                # recalculate vision, record the memory of the round being left, advance,
+                # then recalculate again for the new round (one undo step)
+                self.players.recalculate()
+                self.do(advance_round_action(self.world, value))
+                self.players.recalculate()
+            else:
+                self.do(SetRoundAction(value))
 
     # ---- refresh ----------------------------------------------------------------
     def _on_world_changed(self, affects: frozenset, action: Action) -> None:
@@ -566,6 +571,7 @@ class MainWindow(QMainWindow):
         w = self.world
         if hexpos:
             t = w.terrain_type_at(*hexpos)
-            self.hover_label.setText(f"{format_coord(*hexpos, w.width, w.height)}  {t.name}")
+            what = self.players.hover_text(hexpos)  # in a player's view: what they know
+            self.hover_label.setText(f"{format_coord(*hexpos, w.width, w.height)}  {what or t.name}")
         else:
             self.hover_label.setText("")

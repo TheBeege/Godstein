@@ -116,6 +116,7 @@ class World:
         self.icons: list[Icon] = []
         self.icon_types: dict = {}  # id -> IconType: copies of the icon types this world uses
         self.players: list = []  # hexmap.model.players.Player
+        self.memory: dict = {}  # player id -> round -> {hex: (terrain, icon snapshots)}; see model.memory
         self.vision: dict = {}  # player id -> PlayerVision; derived, recalculated, not saved
         self.pattern_images: dict[str, bytes] = {}  # copies of the pattern files this world uses
         self.extra: dict = {}  # data from newer files that this version does not use

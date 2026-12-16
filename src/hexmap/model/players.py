@@ -182,6 +182,7 @@ class DeletePlayerAction(Action):
         self._player: Player | None = None
         self._owners: dict[int, list[str]] = {}
         self._vision = None
+        self._memory = None
 
     def apply(self, world: World) -> None:
         for n, p in enumerate(world.players):
@@ -197,6 +198,7 @@ class DeletePlayerAction(Action):
                 self._owners[icon.id] = list(icon.owners)
                 icon.owners = [o for o in icon.owners if o != self.player_id]
         self._vision = world.vision.pop(self.player_id, None)
+        self._memory = world.memory.pop(self.player_id, None)
 
     def revert(self, world: World) -> None:
         world.players.insert(self._index, self._player)
@@ -205,3 +207,5 @@ class DeletePlayerAction(Action):
                 icon.owners = list(self._owners[icon.id])
         if self._vision is not None:
             world.vision[self.player_id] = self._vision
+        if self._memory is not None:
+            world.memory[self.player_id] = self._memory

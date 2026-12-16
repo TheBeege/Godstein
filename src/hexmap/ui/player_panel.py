@@ -4,7 +4,7 @@ Recalculate vision, and the fog drawn over hexes the chosen player cannot see.""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
     QVBoxLayout,
@@ -16,15 +16,20 @@ from hexmap.model.players import (
     AddPlayerAction, DeletePlayerAction, EditPlayerAction, Player, icons_owned_by_count, next_colour,
     next_player_id, player_by_id,
 )
-from hexmap.model.vision import UNKNOWN_FILL_HEX, UNKNOWN_OUTLINE_HEX, calculate_vision, icon_seen_by, owners_shown_to
+from hexmap.model.vision import UNKNOWN_FILL_HEX, UNKNOWN_OUTLINE_HEX, calculate_vision, owners_shown_to
 from hexmap.ui.player_dialog import PlayerDialog
-from hexmap.ui.render import hex_polygon
+from hexmap.model.memory import player_view, view_icons
+from hexmap.model.terrain import CORRUPTED_ID
+from hexmap.model.coords import format_coord
+from hexmap.ui.map_view import LABEL_MIN_SIZE
+from hexmap.ui.render import TerrainPainter, hex_polygon, text_colour
 
 # Unknown hexes are white with a thin light grey outline, so player maps print well
 # (spec section 6). Exports use the same colours.
 UNKNOWN_FILL = QColor(UNKNOWN_FILL_HEX)
 UNKNOWN_OUTLINE = QColor(UNKNOWN_OUTLINE_HEX)
 FOG_CACHE_MAX_PX = 4096
+HATCH = QColor(70, 70, 70, 190)
 # Actions after which the players who lost an owner or an icon get their vision recalculated.
 _RECALC_AFTER = (DeleteIconsAction, RemovePlayerOwnershipAction, DeletePlayerAction)
 
@@ -35,61 +40,96 @@ def _swatch(colour: str, size: int = 14) -> QPixmap:
     return pm
 
 
+def hatch_brush() -> QBrush:
+    """Grey diagonal hatch for remembered hexes: bold lines one way, unlike any terrain pattern."""
+    tile = QImage(12, 12, QImage.Format_ARGB32_Premultiplied)
+    tile.fill(Qt.transparent)
+    p = QPainter(tile)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    p.setPen(QPen(HATCH, 2.2))
+    for k in (-12, 0, 12):
+        p.drawLine(QPointF(k, 12), QPointF(k + 12, 0))
+    p.end()
+    return QBrush(tile)
+
+
 class VisionOverlay:
-    """Draws every hex the selected player cannot see as a blank white hex."""
+    """Draws a player's view over the live map: hexes they remember are drawn from
+    their memory with a grey hatch, and hexes they never saw are blank white hexes."""
 
     def __init__(self, controller: "PlayerController") -> None:
         self.c = controller
         self._img: QImage | None = None
         self._img_key = None
         self._img_scale = 1.0
+        self._hatch = hatch_brush()
 
     def paint(self, p: QPainter, view) -> None:
-        pid = self.c.viewer
         w = view.world
-        if pid is None or w is None:
+        pv = self.c.current_view()
+        if pv is None or w is None:
             return
-        vis = w.vision.get(pid)
-        hexes = vis.hexes if vis else set()
         bw, bh = map_bounds(w.width, w.height, w.orientation)
         cache_s = min(8.0, FOG_CACHE_MAX_PX / max(bw, bh))
         p.save()
         if view.scale <= cache_s * 1.5:
-            key = (id(vis), w.width, w.height, w.orientation, len(hexes))
+            key = (id(pv), w.width, w.height, w.orientation, w.settings.patterns_enabled)
             if key != self._img_key:
-                self._build(w, hexes, cache_s, bw, bh)
-                self._img_key = key
+                self._img = self._render(w, pv, cache_s, 0.0, 0.0, None)
+                self._img_key, self._img_scale = key, cache_s
             p.setRenderHint(QPainter.SmoothPixmapTransform, True)
             k = view.scale / self._img_scale
             p.drawImage(QRectF(view.offset.x(), view.offset.y(), self._img.width() * k, self._img.height() * k), self._img)
         else:
             s, ox, oy = view.scale, view.offset.x(), view.offset.y()
-            c0, r0, c1, r1 = visible_range(-ox, -oy, view.width() - ox, view.height() - oy, w.width, w.height, w.orientation, s)
-            p.setPen(QPen(UNKNOWN_OUTLINE, 1.0))
-            p.setBrush(UNKNOWN_FILL)
-            p.setRenderHint(QPainter.Antialiasing, True)
-            for r in range(r0, r1 + 1):
-                for c in range(c0, c1 + 1):
-                    if (c, r) not in hexes:
-                        cx, cy = hex_center(c, r, w.orientation, s)
-                        p.drawPolygon(hex_polygon(cx + ox, cy + oy, w.orientation, s))
+            rng = visible_range(-ox, -oy, view.width() - ox, view.height() - oy, w.width, w.height, w.orientation, s)
+            self._draw_hexes(p, w, pv, s, ox, oy, rng)
         p.restore()
 
-    def _build(self, w, hexes, s: float, bw: float, bh: float) -> None:
+    def _render(self, w, pv, s, ox, oy, rng) -> QImage:
+        bw, bh = map_bounds(w.width, w.height, w.orientation)
         img = QImage(max(1, int(bw * s) + 1), max(1, int(bh * s) + 1), QImage.Format_ARGB32_Premultiplied)
         img.fill(Qt.transparent)
         p = QPainter(img)
-        p.setRenderHint(QPainter.Antialiasing, True)
-        # zoomed out the outline is a hairline, so the map still reads as hexes
-        p.setPen(QPen(UNKNOWN_OUTLINE, max(0.5, s * 0.06)))
-        p.setBrush(UNKNOWN_FILL)
-        for r in range(w.height):
-            for c in range(w.width):
-                if (c, r) not in hexes:
-                    cx, cy = hex_center(c, r, w.orientation, s)
-                    p.drawPolygon(hex_polygon(cx, cy, w.orientation, s))
+        self._draw_hexes(p, w, pv, s, 0.0, 0.0, (0, 0, w.width - 1, w.height - 1))
         p.end()
-        self._img, self._img_scale = img, s
+        return img
+
+    def _draw_hexes(self, p: QPainter, w, pv, s: float, ox: float, oy: float, rng) -> None:
+        c0, r0, c1, r1 = rng
+        terrain = TerrainPainter(w, s)
+        unknown_pen = QPen(UNKNOWN_OUTLINE, max(0.5, min(1.0, s * 0.06)))
+        edge = QPen(QColor(0, 0, 0, 70), max(0.5, min(1.0, s * 0.06)))
+        p.setRenderHint(QPainter.Antialiasing, True)
+        labels = s >= LABEL_MIN_SIZE
+        if labels:
+            font = QFont()
+            font.setPixelSize(max(7, int(s * 0.28)))
+            p.setFont(font)
+        for r in range(r0, r1 + 1):
+            for c in range(c0, c1 + 1):
+                h = (c, r)
+                if h in pv.live:
+                    continue  # the live map underneath is what they see
+                cx, cy = hex_center(c, r, w.orientation, s)
+                poly = hex_polygon(cx + ox, cy + oy, w.orientation, s)
+                m = pv.known.get(h)
+                if m is None:
+                    p.setPen(unknown_pen)
+                    p.setBrush(UNKNOWN_FILL)
+                    p.drawPolygon(poly)
+                    continue
+                t = w.terrain_types.get(m.terrain) or w.terrain_types[CORRUPTED_ID]
+                p.setPen(edge)
+                terrain.draw_hex(p, t, poly)
+                if pv.remembered(h) is not None:
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(self._hatch)
+                    p.drawPolygon(poly)
+                if labels:
+                    p.setPen(text_colour(terrain.fill(t)))
+                    rect = QRectF(cx + ox - s, cy + oy + s * 0.25, 2 * s, s * 0.45)
+                    p.drawText(rect, Qt.AlignCenter, format_coord(c, r, w.width, w.height))
 
     # no mouse handling
     def mouse_press(self, view, event) -> bool:
@@ -107,7 +147,9 @@ class PlayerController:
         self.overlay = VisionOverlay(self)
         window.map_view.overlays.insert(0, self.overlay)  # under the icons
         layer = window.icons.layer
-        layer.icon_filter = self._icon_shown
+        layer.icon_source = self._icons_shown
+        self._pv = None
+        self._pv_key = None
         layer.owner_filter = self._owners_shown
         self.panel = self._build_panel()
 
@@ -222,10 +264,32 @@ class PlayerController:
         self.viewer = self.window.vision_combo.currentData()
         self.window.map_view.update()
 
-    def _icon_shown(self, world, icon) -> bool:
-        if self.viewer is None:
-            return True
-        return icon_seen_by(world, icon, self.viewer, world.vision.get(self.viewer))
+    def current_view(self):
+        """The selected player's view (live vision plus memory), or None in the GM view."""
+        if self.viewer is None or self.world is None:
+            return None
+        w = self.world
+        key = (id(w), self.viewer, w.round, self.window.history.changes, id(w.vision.get(self.viewer)), w.settings.map_memory)
+        if key != self._pv_key:
+            self._pv, self._pv_key = player_view(w, self.viewer), key
+        return self._pv
+
+    def _icons_shown(self, world):
+        pv = self.current_view()
+        return None if pv is None else view_icons(world, self.viewer, pv)
+
+    def hover_text(self, hexpos) -> str | None:
+        pv = self.current_view()
+        if pv is None:
+            return None
+        if hexpos in pv.live:
+            return None
+        m = pv.known.get(hexpos)
+        if m is None:
+            return "unknown"
+        t = self.world.terrain_types.get(m.terrain)
+        name = t.name if t else "Corrupted land"
+        return f"{name}, seen round {m.round}" if pv.remembered(hexpos) else name
 
     def _owners_shown(self, world, icon) -> list[str]:
         return owners_shown_to(world, icon, self.viewer, self.window.icons.library)

@@ -14,9 +14,10 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, 
 
 from hexmap.model.geometry import hex_center, visible_range
 from hexmap.model.icons import (
-    ICON_FILL, IconType, icon_by_id, icon_slots, icons_by_hex, icons_at, next_icon_id, player_info, resolve_type,
+    ICON_FILL, IconType, icon_by_id, icon_slots, next_icon_id, player_info, resolve_type,
 )
 from hexmap.model.icon_actions import MoveIconAction, PlaceIconAction
+from hexmap.model.memory import RememberedIcon
 from hexmap.model.world import Icon
 
 ICON_MIN_HEX_PX = 7.0  # hex size in screen px below which icons are not drawn
@@ -35,8 +36,9 @@ class IconLayer(QObject):
         self.library = library  # returns the app's icon library
         self.do = do  # pushes an action onto the world's history
         self.selected_id: int | None = None
-        # Set by the vision view: which icons and owner names the current viewer sees.
-        self.icon_filter: Callable | None = None  # (world, icon) -> bool
+        # Set by the vision view: the icons the current viewer sees (live and remembered)
+        # and which owner names they see. None means the GM view: everything.
+        self.icon_source: Callable | None = None  # (world) -> list of icons, or None
         self.owner_filter: Callable | None = None  # (world, icon) -> list of player ids
         self.placing: str | None = None  # type id being placed
         self._drag_id: int | None = None
@@ -92,23 +94,23 @@ class IconLayer(QObject):
         cell, _ = icon_slots(len(icons))
         pad = (cell * (1 - ICON_FILL) / 2) * view.scale  # the whole grid cell counts
         for icon, rect in self._slot_rects(view, *hexpos, icons):
+            if isinstance(icon, RememberedIcon):
+                continue  # a player's memory of an icon cannot be selected or edited
             if rect.adjusted(-pad, -pad, pad, pad).contains(pos):
                 return icon
         return None
 
-    def shown(self, world, icon) -> bool:
-        return self.icon_filter is None or self.icon_filter(world, icon)
+    def displayed(self, world) -> list:
+        icons = self.icon_source(world) if self.icon_source is not None else None
+        return world.icons if icons is None else icons
 
     def owners_of(self, world, icon) -> list[str]:
         return list(icon.owners) if self.owner_filter is None else self.owner_filter(world, icon)
 
     def _shown_by_hex(self, world) -> dict:
-        if self.icon_filter is None:
-            return icons_by_hex(world)
         out: dict = {}
-        for icon in world.icons:
-            if self.icon_filter(world, icon):
-                out.setdefault((icon.col, icon.row), []).append(icon)
+        for icon in self.displayed(world):
+            out.setdefault((icon.col, icon.row), []).append(icon)
         return out
 
     # ---- painting ----------------------------------------------------------------
@@ -134,14 +136,17 @@ class IconLayer(QObject):
             rects = self._slot_rects(view, col, row, icons)
             size = rects[0][1].width()
             for icon, rect in rects:
-                if icon.id == self._drag_id and self._drag_to not in (None, self._drag_from):
+                remembered = isinstance(icon, RememberedIcon)
+                if remembered and icon.faded:
+                    p.setOpacity(0.45)  # remembered, out of sight now
+                elif icon.id == self._drag_id and self._drag_to not in (None, self._drag_from):
                     p.setOpacity(0.35)
                 t = resolve_type(w, lib, icon.type_id)
                 img = self.images.image(t, round(size), icon.hidden)
                 o = (img.width() - round(size)) / 2
                 p.drawImage(QRectF(rect.x() - o, rect.y() - o, img.width(), img.height()), img)
                 p.setOpacity(1.0)
-                if icon.id == self.selected_id:
+                if icon.id == self.selected_id and not remembered:
                     p.setPen(QPen(SELECT_COLOUR, 2.0))
                     p.setBrush(Qt.NoBrush)
                     p.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), 3, 3)

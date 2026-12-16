@@ -33,6 +33,7 @@ UNKNOWN_OUTLINE_HEX = "#C8C8C8"
 class PlayerVision:
     hexes: set[Hex] = field(default_factory=set)
     revealed_icons: set[int] = field(default_factory=set)  # hidden icons found by scouts
+    scouted: set[Hex] = field(default_factory=set)  # hexes in range of the player's scouts
     round: int = 0
 
 
@@ -81,8 +82,8 @@ def player_vision(world: World, player: Player, library: dict[str, IconType] | N
         if t.reveals_hidden:
             scout_areas.append(area)
     if scout_areas:
-        scouted = set().union(*scout_areas)
-        out.revealed_icons = {i.id for i in world.icons if (i.col, i.row) in scouted}
+        out.scouted = set().union(*scout_areas)
+        out.revealed_icons = {i.id for i in world.icons if (i.col, i.row) in out.scouted}
     return out
 
 

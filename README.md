@@ -4,7 +4,7 @@ A desktop app for a game master to build and run a hexmap world for a board game
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
-## Status: stages 1 to 4
+## Status: stages 1 to 5
 
 **Stage 1 – map, view and files**
 
@@ -51,7 +51,15 @@ built in the stages that spec lists.
 - **Vision view:** pick a player in the toolbar to see only what they see: hexes outside their vision are drawn as blank white hexes with a thin grey outline (print-friendly; exports will match), and only the icons they can see are drawn (visible icons in vision, hidden icons they own or their scouts found). Owner names follow each icon type's *show owners* setting, and a player always sees their own name. *All (GM view)* shows everything.
 - Every worked example from the spec is an automated test (`tests/test_vision.py`).
 
-Map memory and exports arrive in stages 5 and 6.
+**Stage 5 – map memory and round history**
+
+- When the round counter goes up, the app recalculates vision, records what every player sees as the memory of the round being left, then moves on. It is one undo step.
+- In a player's vision view, hexes they saw before but cannot see now are drawn as they last saw them, with a grey diagonal hatch and faded icons. Hovering over one says "seen round N". Hexes they never saw stay blank white.
+- Seeing a hex again replaces what they remember with what is there now. Hidden icons they once saw (through a scout, or because they owned them) stay in their memory until one of their scouts looks at that hex again, so losing an icon keeps the last view it gave.
+- **Going back in time:** lower the round counter to see exactly what each player knew in that round, never anything later. Advancing again from there replaces the memory of the later rounds with the newly calculated one.
+- Each round stores only the hexes seen that round, which keeps world files small. Memory can be turned off in *World settings* (Map memory).
+
+Exports and the End round button arrive in stage 6.
 
 ## Where the app keeps its files
 

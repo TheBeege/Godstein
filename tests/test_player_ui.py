@@ -65,7 +65,7 @@ def test_vision_view_shows_only_what_the_player_sees(window, monkeypatch):
     window.players.refresh()
     window.players.set_viewer("p1")
     layer = window.icons.layer
-    shown = {i.id for i in w.icons if layer.shown(w, i)}
+    shown = {i.id for i in layer.displayed(w)}
     assert shown == {1, 2}
     assert layer.owners_of(w, w.icons[1]) == []  # Bob's name is not shown to Alice on a beast
     assert layer.owners_of(w, w.icons[0]) == ["p1"]
@@ -73,7 +73,7 @@ def test_vision_view_shows_only_what_the_player_sees(window, monkeypatch):
     window.map_view.zoom_by(8)
     window.map_view.grab()  # and as vectors when zoomed in
     window.players.set_viewer(None)
-    assert {i.id for i in w.icons if layer.shown(w, i)} == {1, 2, 3, 4}
+    assert {i.id for i in layer.displayed(w)} == {1, 2, 3, 4}
 
 
 def test_recalculate_vision_and_round_advance(window):
@@ -127,3 +127,31 @@ def test_players_survive_save_and_reopen(window, monkeypatch, tmp_path):
     assert window.open_path(path)
     assert [(p.name, p.color, p.vision) for p in window.world.players] == [("Alice", "#00FF00", 5)]
     assert "p1" in window.world.vision  # recalculated on open
+
+
+def test_round_advance_records_memory_and_the_view_shows_it(window):
+    from hexmap.model.icon_actions import MoveIconAction
+    from hexmap.model.memory import RememberedIcon
+
+    w = window.world
+    w.players = [Player("p1", "Alice", vision=1)]
+    w.icons = [Icon(1, "town", 1, 5, owners=["p1"]), Icon(2, "beast", 2, 5)]
+    window.players.refresh()
+    window.round_spin.setValue(2)  # records round 1
+    assert 1 in w.memory["p1"]
+    window.do(MoveIconAction(1, 15, 5))
+    window.round_spin.setValue(3)
+    window.players.set_viewer("p1")
+    beast = [i for i in window.icons.layer.displayed(w) if i.id == 2]
+    assert beast and isinstance(beast[0], RememberedIcon) and beast[0].faded
+    assert window.players.hover_text((2, 5)) == "Grassland, seen round 1"
+    assert window.players.hover_text((10, 1)) == "unknown"
+    assert window.players.hover_text((15, 5)) is None  # in sight: the live map
+    for zoom in (1, 8):
+        window.map_view.zoom_by(zoom)
+        window.map_view.grab()
+    window.round_spin.setValue(1)  # back in time: nothing of round 2 or later
+    assert window.players.current_view().past
+    window.undo()  # back to round 3
+    window.undo()  # undo advancing to round 3, which also takes back the memory of round 2
+    assert w.round == 2 and 2 not in w.memory["p1"] and 1 in w.memory["p1"]
