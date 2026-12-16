@@ -79,11 +79,19 @@ def test_player_export_is_cropped_and_labelled(played):
     assert img.width() == alice.width and img.pixelColor(2, 2).name() == "#ffffff"
 
 
-def test_save_jpeg_and_pdf(played, tmp_path):
+def test_png_is_the_default_format():
+    from hexmap.model.exports import FORMATS
+
+    assert World(10, 10).settings.export_format == "png" == FORMATS[0]
+
+
+def test_save_png_jpeg_and_pdf(played, tmp_path):
     win = played
     ex = MapExport(win.world, "p1", win.icons.library, win.icons.images)
     ex.save(tmp_path / "a.jpg", "jpg")
     ex.save(tmp_path / "a.pdf", "pdf")
+    ex.save(tmp_path / "a.png", "png")
+    assert (tmp_path / "a.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert (tmp_path / "a.jpg").read_bytes()[:3] == b"\xff\xd8\xff"
     assert (tmp_path / "a.pdf").read_bytes()[:5] == b"%PDF-"
 
@@ -111,7 +119,7 @@ def test_end_round(played, tmp_path, monkeypatch):
     assert w.round == 2  # advancing is the last step
     assert 1 in w.memory["p1"]  # the round's memory was saved
     assert backups == [True]
-    assert sorted(p.name for p in paths) == ["Eldoria_1_Alice.pdf", "Eldoria_1_Bob_the_Bold.pdf", "Eldoria_1_world.pdf"]
+    assert sorted(p.name for p in paths) == ["Eldoria_1_Alice.png", "Eldoria_1_Bob_the_Bold.png", "Eldoria_1_world.png"]
     assert all(p.exists() for p in paths)
     win.undo()  # one step back to round 1, memory of round 1 gone
     assert w.round == 1 and 1 not in w.memory["p1"]
@@ -170,5 +178,5 @@ def test_first_end_round_exports_round_0_setup_maps(window, tmp_path, monkeypatc
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
     monkeypatch.setattr(window, "autosave_if_due", lambda force=False: None)
     paths = window.exports.end_round()
-    assert sorted(p.name for p in paths) == ["Eldoria_0_Alice.pdf", "Eldoria_0_world.pdf"]
+    assert sorted(p.name for p in paths) == ["Eldoria_0_Alice.png", "Eldoria_0_world.png"]
     assert w.round == 1 and 0 in w.memory["p1"]

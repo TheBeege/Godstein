@@ -179,10 +179,10 @@ Default icon types:
 
 ## 9. Exports
 
-- Player maps can be exported as JPEG or PDF, in full colour.
+- Player maps can be exported as PNG (the default), PDF or JPEG, in full colour. The format is a world setting.
 - A player's map shows only what that player sees (section 7, "Who sees what"), plus remembered hexes. Unknown hexes are white with a thin light grey outline (section 6, "Vision view"), so the export prints without large dark areas. Each remembered area is labelled "seen round N" in the margin of the export, next to that area.
 - Every export includes the player's name, the round number, hex coordinates, a terrain legend and an icon legend.
-- One action exports every player's map and a full world map as separate files, into a folder named after the world (inside the chosen export folder), named `worldname_round#_playername` and `worldname_round#_world` (for example `Eldoria/Eldoria_3_Alice.pdf`, `Eldoria/Eldoria_3_world.pdf`). World and player names are cleaned up for use in file and folder names.
+- One action exports every player's map and a full world map as separate files, into a folder named after the world (inside the chosen export folder), named `worldname_round#_playername` and `worldname_round#_world` (for example `Eldoria/Eldoria_3_Alice.png`, `Eldoria/Eldoria_3_world.png`). World and player names are cleaned up for use in file and folder names.
 - Exports are cropped to the area the player can see or remember, plus a small margin. The export resolution (pixels per hex) is a setting.
 
 ### End round button

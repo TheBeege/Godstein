@@ -11,7 +11,7 @@ from hexmap.model.hexgrid import neighbours
 from hexmap.model.world import World
 
 Hex = tuple[int, int]
-FORMATS = ("pdf", "jpg")
+FORMATS = ("png", "pdf", "jpg")  # the first is the default
 CROP_MARGIN = 1  # hexes of margin around what a player sees or remembers
 
 

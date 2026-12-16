@@ -1,4 +1,4 @@
-"""Player and world map exports as JPEG or PDF (spec section 9).
+"""Player and world map exports as PNG, PDF or JPEG (spec section 9).
 
 A page has a header with the player's name and the round, the map cropped to what
 the player sees or remembers (the whole map for the world export) with hex
@@ -309,6 +309,9 @@ class MapExport:
             p.scale(k, k)
             self.paint(p)
             p.end()
+        elif fmt == "png":
+            if not self.to_image().save(str(path), "PNG"):
+                raise OSError(f"Could not write {path}")
         else:
             if not self.to_image().save(str(path), "JPG", 92):
                 raise OSError(f"Could not write {path}")

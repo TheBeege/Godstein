@@ -107,6 +107,7 @@ class WorldSettingsDialog(QDialog):
         form.addRow("Autosave backups kept", self.autosave_keep)
         form.addRow("Export pixels per hex", self.export_px)
         self.export_format = QComboBox()
+        self.export_format.addItem("PNG", "png")
         self.export_format.addItem("PDF", "pdf")
         self.export_format.addItem("JPEG", "jpg")
         self.export_format.setCurrentIndex(max(0, self.export_format.findData(settings.export_format)))

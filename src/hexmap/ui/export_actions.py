@@ -13,7 +13,7 @@ from hexmap.model.memory import RecordMemoryAction
 from hexmap.model.players import player_by_id
 from hexmap.ui.export import MapExport, export_all, world_export_folder
 
-FILTERS = {"pdf": "PDF (*.pdf)", "jpg": "JPEG image (*.jpg *.jpeg)"}
+FILTERS = {"png": "PNG image (*.png)", "pdf": "PDF (*.pdf)", "jpg": "JPEG image (*.jpg *.jpeg)"}
 
 
 class ExportController:
@@ -71,7 +71,7 @@ class ExportController:
     def export_current(self) -> Path | None:
         w = self.world
         viewer = self.window.players.viewer
-        fmt = w.settings.export_format if w.settings.export_format in FORMATS else "pdf"
+        fmt = w.settings.export_format if w.settings.export_format in FORMATS else FORMATS[0]
         fname = (world_map_filename(w.name, w.round, fmt) if viewer is None
                  else export_filename(w.name, w.round, player_by_id(w, viewer).name, fmt))
         suggested = str(world_export_folder(w, Path(self._default_folder())) / fname)
@@ -80,9 +80,12 @@ class ExportController:
         if not path:
             return None
         p = Path(path)
-        fmt = "jpg" if p.suffix.lower() in (".jpg", ".jpeg") or (not p.suffix and "JPEG" in chosen) else "pdf"
-        if not p.suffix:
-            p = p.with_suffix(f".{fmt}")
+        by_suffix = {".png": "png", ".pdf": "pdf", ".jpg": "jpg", ".jpeg": "jpg"}
+        if p.suffix.lower() in by_suffix:
+            fmt = by_suffix[p.suffix.lower()]
+        else:  # no or unknown extension: use the type picked in the dialog
+            fmt = next((f for f, label in FILTERS.items() if label == chosen), fmt)
+            p = p.with_name(p.name + f".{fmt}")
         self.window.players.recalculate()
         try:
             MapExport(w, viewer, self._library(), self._images()).save(p, fmt)
@@ -97,7 +100,7 @@ class ExportController:
         folder = Path(w.settings.export_folder) if w.settings.export_folder and not ask_folder else self._ask_folder()
         if folder is None:
             return []
-        fmt = w.settings.export_format if w.settings.export_format in FORMATS else "pdf"
+        fmt = w.settings.export_format if w.settings.export_format in FORMATS else FORMATS[0]
         try:
             paths = export_all(w, folder, fmt, self._library(), self._images())
         except OSError as exc:

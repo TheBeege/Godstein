@@ -49,7 +49,7 @@ class WorldSettings:
     autosave_minutes: int = 5
     autosave_keep: int = 5
     export_px_per_hex: int = 48
-    export_format: str = "pdf"  # "pdf" or "jpg"
+    export_format: str = "png"  # "png", "pdf" or "jpg"
     export_folder: str = ""  # where End round and Export all write; asked for the first time
 
     def to_dict(self) -> dict:
