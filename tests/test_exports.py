@@ -2,7 +2,7 @@
 
 import pytest
 
-from hexmap.model.exports import clean_name, crop_range, export_filename, remembered_areas
+from hexmap.model.exports import clean_name, crop_range, export_filename, remembered_areas, world_map_filename
 from hexmap.model.players import Player
 from hexmap.model.world import Icon, World
 
@@ -23,9 +23,11 @@ def test_clean_names():
 
 def test_file_names_follow_the_pattern_and_never_clash():
     taken = set()
-    assert export_filename(3, "Alice", "pdf", taken) == "round3_Alice.pdf"
-    assert export_filename(3, "A B", "pdf", taken) == "round3_A_B.pdf"
-    assert export_filename(3, "A/B", "pdf", taken) == "round3_A_B_2.pdf"
+    assert export_filename("Eldoria", 3, "Alice", "pdf", taken) == "Eldoria_3_Alice.pdf"
+    assert export_filename("Eldoria", 3, "A B", "pdf", taken) == "Eldoria_3_A_B.pdf"
+    assert export_filename("Eldoria", 3, "A/B", "pdf", taken) == "Eldoria_3_A_B_2.pdf"
+    assert export_filename("The Shattered Isles", 1, "Bob", "jpg") == "The_Shattered_Isles_1_Bob.jpg"
+    assert world_map_filename("Eldoria", 3, "pdf") == "Eldoria_3_world.pdf"
 
 
 def test_crop_is_what_was_seen_plus_a_margin():
@@ -52,6 +54,7 @@ def played(window):
             w.set_terrain_at(c, r, "grassland")
     w.players = [Player("p1", "Alice", vision=2), Player("p2", "Bob the Bold", vision=1)]
     w.icons = [Icon(1, "town", 5, 5, owners=["p1"]), Icon(2, "city", 20, 15, owners=["p2"]), Icon(3, "beast", 6, 6)]
+    w.name = "Eldoria"
     window.set_world(w, None)
     window.round_spin.setValue(2)
     window.do(MoveIconAction(1, 12, 5))
@@ -64,7 +67,7 @@ def test_player_export_is_cropped_and_labelled(played):
     lib, images = win.icons.library, win.icons.images
     alice = MapExport(win.world, "p1", lib, images)
     world = MapExport(win.world, None, lib, images)
-    assert alice.title == "Alice – round 2"
+    assert alice.title == "Alice – Eldoria – round 2"
     c0, r0, c1, r1 = alice.rng
     assert c1 - c0 < 29 and r1 - r0 < 19  # cropped
     assert world.rng == (0, 0, 29, 19)
@@ -88,7 +91,8 @@ def test_save_jpeg_and_pdf(played, tmp_path):
 def test_export_all_names_files(played, tmp_path):
     win = played
     paths = export_all(win.world, tmp_path / "out", "pdf", win.icons.library, win.icons.images)
-    assert [p.name for p in paths] == ["round2_Alice.pdf", "round2_Bob_the_Bold.pdf", "round2_world.pdf"]
+    assert [p.name for p in paths] == ["Eldoria_2_Alice.pdf", "Eldoria_2_Bob_the_Bold.pdf", "Eldoria_2_world.pdf"]
+    assert all(p.parent == tmp_path / "out" / "Eldoria" for p in paths)  # a folder per world
 
 
 def test_end_round(played, tmp_path, monkeypatch):
@@ -98,14 +102,21 @@ def test_end_round(played, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
     backups = []
     monkeypatch.setattr(win, "autosave_if_due", lambda force=False: backups.append(force))
+    rounds_at_export = []
+    real_export_all = win.exports.export_all_maps
+    monkeypatch.setattr(win.exports, "export_all_maps",
+                        lambda **k: rounds_at_export.append(w.round) or real_export_all(**k))
     paths = win.exports.end_round()
-    assert w.round == 3
+    assert rounds_at_export == [2]  # exported before the round advanced
+    assert w.round == 3  # advancing is the last step
     assert 2 in w.memory["p1"]  # the round's memory was saved
     assert backups == [True]
-    assert sorted(p.name for p in paths) == ["round3_Alice.pdf", "round3_Bob_the_Bold.pdf", "round3_world.pdf"]
+    assert sorted(p.name for p in paths) == ["Eldoria_2_Alice.pdf", "Eldoria_2_Bob_the_Bold.pdf", "Eldoria_2_world.pdf"]
     assert all(p.exists() for p in paths)
     win.undo()  # one step back to round 2, memory of round 2 gone
     assert w.round == 2 and 2 not in w.memory["p1"]
+    win.redo()
+    assert w.round == 3 and 2 in w.memory["p1"]
 
 
 def test_end_round_cancelled_changes_nothing(played, monkeypatch):
@@ -113,3 +124,36 @@ def test_end_round_cancelled_changes_nothing(played, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.No)
     assert win.exports.end_round() == []
     assert win.world.round == 2
+
+
+def test_world_name_is_saved_shown_and_renamable(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    from hexmap.model.storage import load_world, save_world
+
+    w = World(10, 10)
+    w.name = "Eldoria"
+    window.set_world(w, None)
+    assert window.windowTitle().startswith("Eldoria")
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("The Shattered Isles", True))
+    window.rename_world()
+    assert w.name == "The Shattered Isles" and window.name_label.text() == "The Shattered Isles"
+    window.undo()
+    assert w.name == "Eldoria"
+    save_world(w, tmp_path / "a.hexworld")
+    assert load_world(tmp_path / "a.hexworld").name == "Eldoria"
+
+
+def test_old_files_take_their_name_from_the_file(window, tmp_path):
+    import gzip
+    import json
+
+    from hexmap.model.storage import save_world
+
+    path = tmp_path / "Old Campaign.hexworld"
+    save_world(World(10, 10), path)
+    doc = json.loads(gzip.decompress(path.read_bytes()))
+    del doc["name"]
+    path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+    assert window.open_path(path)
+    assert window.world.name == "Old Campaign"

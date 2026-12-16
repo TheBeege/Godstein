@@ -9,14 +9,14 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDockWidget, QFileDialog, QFormLayout, QGridLayout,
-    QGroupBox, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
+    QGroupBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
     QScrollArea, QSpinBox, QToolBar, QVBoxLayout, QWidget,
 )
 
 from hexmap.model import rules
 from hexmap.model.actions import (
     MAP, Action, CompoundAction, History, ResizeAction, SetOrientationAction,
-    SetRoundAction, SetSettingsAction, SetWrapAction,
+    SetRoundAction, SetSettingsAction, SetWorldNameAction, SetWrapAction,
 )
 from hexmap.model import autosave
 from hexmap.model.app_settings import AppDefaults, load_defaults, save_defaults
@@ -25,6 +25,7 @@ from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, sav
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
 from hexmap.model.memory import advance_round_action
+from hexmap.model.exports import world_folder_name
 from hexmap.ui.export_actions import ExportController
 from hexmap.ui.icon_panel import IconController
 from hexmap.ui.player_panel import PlayerController
@@ -129,6 +130,9 @@ class MainWindow(QMainWindow):
 
         world_box = QGroupBox("World")
         wf = QFormLayout(world_box)
+        self.name_label = QLabel()
+        self.name_label.setWordWrap(True)
+        wf.addRow("Name", self.name_label)
         self.size_label = QLabel()
         self.orient_label = QLabel()
         self.wrap_label = QLabel()
@@ -206,6 +210,7 @@ class MainWindow(QMainWindow):
         self._act(t, "Larger brush", lambda: self.radius_spin.setValue(self.radius_spin.value() + 1), "]")
 
         m = mb.addMenu("&Map")
+        self._act(m, "Re&name world…", self.rename_world)
         self._act(m, "&Resize…", self.resize_map)
         self._act(m, "Toggle hex &orientation", self.toggle_orientation, "Ctrl+T")
         wrap_menu = m.addMenu("&Wrap-around")
@@ -265,7 +270,9 @@ class MainWindow(QMainWindow):
                 wrap = Wrap.OFF
             else:
                 width, height = width + add_c, height + add_r
-        self.set_world(World(width, height, orientation, wrap, self.defaults.world), None)
+        world = World(width, height, orientation, wrap, self.defaults.world)
+        world.name = dlg.world_name()
+        self.set_world(world, None)
 
     def open_world(self) -> None:
         if not self._maybe_save():
@@ -280,6 +287,8 @@ class MainWindow(QMainWindow):
         except WorldFileError as exc:
             QMessageBox.critical(self, "Could not open world", str(exc))
             return False
+        if not world.name:
+            world.name = Path(path).stem  # files from before worlds had names
         self.set_world(world, path)
         return True
 
@@ -289,7 +298,7 @@ class MainWindow(QMainWindow):
         return self._write(self.path)
 
     def save_as(self) -> bool:
-        start = str(self.path) if self.path else f"world{FILE_EXTENSION}"
+        start = str(self.path) if self.path else f"{world_folder_name(self.world.name)}{FILE_EXTENSION}"
         path, _ = QFileDialog.getSaveFileName(self, "Save world", start, FILE_FILTER)
         if not path:
             return False
@@ -326,7 +335,7 @@ class MainWindow(QMainWindow):
         due = time.monotonic() - self._autosave_time >= self.world.settings.autosave_minutes * 60
         if not (due or force):
             return None
-        name = self.path.stem if self.path else "untitled"
+        name = self.path.stem if self.path else world_folder_name(self.world.name)
         try:
             path = autosave.write_backup(self.world, name, self.world.settings.autosave_keep)
         except OSError as exc:
@@ -464,6 +473,11 @@ class MainWindow(QMainWindow):
         # The wrap fix replaces the requested size, so one resize step covers both.
         self.do(ResizeAction(*plan.fixed_size))
 
+    def rename_world(self) -> None:
+        name, ok = QInputDialog.getText(self, "Rename world", "World name:", text=self.world.name)
+        if ok and name.strip() and name.strip() != self.world.name:
+            self.do(SetWorldNameAction(name))
+
     def toggle_orientation(self) -> None:
         new = self.world.orientation.toggled()
         self._apply_plan(rules.plan_orientation(self.world, new), SetOrientationAction(new), "Switch hex orientation")
@@ -546,6 +560,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_world_info(self) -> None:
         w = self.world
+        self.name_label.setText(w.name)
         self.size_label.setText(f"{w.width} × {w.height}")
         self.orient_label.setText(w.orientation.label)
         self.wrap_label.setText(w.wrap.label)
@@ -559,8 +574,8 @@ class MainWindow(QMainWindow):
         self.redo_action.setText(f"&Redo {r}" if r else "&Redo")
 
     def _refresh_title(self) -> None:
-        name = self.path.name if self.path else "Untitled world"
-        self.setWindowTitle(f"{name}[*] – Hexmap")
+        file = f" ({self.path.name})" if self.path else " (not saved yet)"
+        self.setWindowTitle(f"{self.world.name}{file}[*] – Hexmap")
         self.setWindowModified(self.history.is_dirty)
 
     def _show_selected(self, hexpos) -> None:

@@ -148,6 +148,24 @@ class SetTerrainAction(Action):
             world.set_terrain_at(c, r, old)
 
 
+class SetWorldNameAction(Action):
+    label = "Rename world"
+    affects = frozenset({SETTINGS})
+
+    def __init__(self, name: str) -> None:
+        if not name.strip():
+            raise ValueError("A world needs a name")
+        self.name = name.strip()
+        self._old = ""
+
+    def apply(self, world: World) -> None:
+        self._old = world.name
+        world.name = self.name
+
+    def revert(self, world: World) -> None:
+        world.name = self._old
+
+
 class SetSettingsAction(Action):
     label = "Change world settings"
     affects = frozenset({SETTINGS, MAP})
@@ -199,6 +217,15 @@ class History:
             dropped = self._undo.pop(0)
             if dropped is self._clean_marker:
                 self._clean_lost = True
+        self._notify(action)
+
+    def replace_last(self, action: Action) -> None:
+        """Swap the newest undo step for `action`, which must already be applied and
+        include that step (used to fold several changes made in order into one step)."""
+        was_clean = self._clean_marker is self._undo[-1] if self._undo else False
+        self._undo[-1] = action
+        if was_clean:
+            self._clean_lost = True
         self._notify(action)
 
     def can_undo(self) -> bool:

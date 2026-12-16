@@ -24,9 +24,17 @@ def clean_name(name: str) -> str:
     return s[:60] or "player"
 
 
-def export_filename(rnd: int, name: str, fmt: str, taken: set[str] | None = None) -> str:
-    """round3_Alice.pdf; names that clean up the same get _2, _3, …"""
-    base = f"round{rnd}_{clean_name(name)}"
+def world_folder_name(world_name: str) -> str:
+    return clean_name(world_name) if world_name.strip() else "world"
+
+
+def world_map_filename(world_name: str, rnd: int, fmt: str) -> str:
+    return f"{world_folder_name(world_name)}_{rnd}_world.{fmt}"
+
+
+def export_filename(world_name: str, rnd: int, name: str, fmt: str, taken: set[str] | None = None) -> str:
+    """Eldoria_3_Alice.pdf; names that clean up the same get _2, _3, …"""
+    base = f"{world_folder_name(world_name)}_{rnd}_{clean_name(name)}"
     taken = taken if taken is not None else set()
     fname, n = f"{base}.{fmt}", 2
     while fname.lower() in taken:

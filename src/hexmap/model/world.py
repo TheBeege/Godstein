@@ -112,6 +112,7 @@ class World:
         self.orientation = orientation
         self.wrap = wrap
         self.round = 1
+        self.name = "New world"
         self.settings = settings.copy() if settings else WorldSettings()
         self.terrain_types = terrain_types if terrain_types is not None else default_terrain_types()
         fill = OCEAN_ID if OCEAN_ID in self.terrain_types else CORRUPTED_ID

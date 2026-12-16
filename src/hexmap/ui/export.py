@@ -15,7 +15,7 @@ from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPageSize, QPainter, QPdfWriter, QPen
 
 from hexmap.model.coords import format_coord
-from hexmap.model.exports import crop_range, export_filename, remembered_areas
+from hexmap.model.exports import crop_range, export_filename, remembered_areas, world_folder_name, world_map_filename
 from hexmap.model.geometry import hex_center
 from hexmap.model.icons import resolve_type
 from hexmap.model.memory import player_view, view_icons
@@ -55,14 +55,14 @@ class MapExport:
         if viewer is None:
             self.pv = None
             hexes = None
-            self.title = f"World map – round {w.round}"
+            self.title = f"{w.name} – world map – round {w.round}"
             self.subtitle = "Game master's view: everything, all owners"
             self.icons = list(w.icons)
         else:
             self.pv = player_view(w, viewer)
             hexes = set(self.pv.live) | set(self.pv.known)
             p = player_by_id(w, viewer)
-            self.title = f"{p.name if p else viewer} – round {w.round}"
+            self.title = f"{p.name if p else viewer} – {w.name} – round {w.round}"
             self.subtitle = "What this player sees now, and remembers"
             self.icons = view_icons(w, viewer, self.pv)
         self.rng = c0, r0, c1, r1 = crop_range(w, hexes)
@@ -314,17 +314,24 @@ class MapExport:
                 raise OSError(f"Could not write {path}")
 
 
-def export_all(world, folder: Path, fmt: str, library: dict, images) -> list[Path]:
-    """Every player's map and the full world map, named round#_playername and round#_world."""
-    folder = Path(folder)
+def world_export_folder(world, export_folder: Path) -> Path:
+    """Exports go into a folder named after the world, inside the chosen export folder."""
+    return Path(export_folder) / world_folder_name(world.name)
+
+
+def export_all(world, export_folder: Path, fmt: str, library: dict, images) -> list[Path]:
+    """Every player's map and the full world map, in a folder named after the world,
+    named worldname_round#_playername and worldname_round#_world."""
+    folder = world_export_folder(world, export_folder)
     folder.mkdir(parents=True, exist_ok=True)
-    taken: set[str] = {f"round{world.round}_world.{fmt}"}  # keep this name for the world map
+    world_file = world_map_filename(world.name, world.round, fmt)
+    taken: set[str] = {world_file.lower()}  # keep this name for the world map
     out = []
     for pl in world.players:
-        path = folder / export_filename(world.round, pl.name, fmt, taken)
+        path = folder / export_filename(world.name, world.round, pl.name, fmt, taken)
         MapExport(world, pl.id, library, images).save(path, fmt)
         out.append(path)
-    path = folder / f"round{world.round}_world.{fmt}"
+    path = folder / world_file
     MapExport(world, None, library, images).save(path, fmt)
     out.append(path)
     return out

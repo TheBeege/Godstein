@@ -7,10 +7,11 @@ from pathlib import Path
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
 
-from hexmap.model.exports import FORMATS, export_filename
-from hexmap.model.memory import advance_round_action
+from hexmap.model.exports import FORMATS, export_filename, world_map_filename
+from hexmap.model.actions import CompoundAction, SetRoundAction
+from hexmap.model.memory import RecordMemoryAction
 from hexmap.model.players import player_by_id
-from hexmap.ui.export import MapExport, export_all
+from hexmap.ui.export import MapExport, export_all, world_export_folder
 
 FILTERS = {"pdf": "PDF (*.pdf)", "jpg": "JPEG image (*.jpg *.jpeg)"}
 
@@ -71,8 +72,9 @@ class ExportController:
         w = self.world
         viewer = self.window.players.viewer
         fmt = w.settings.export_format if w.settings.export_format in FORMATS else "pdf"
-        name = "world" if viewer is None else player_by_id(w, viewer).name
-        suggested = str(Path(self._default_folder()) / export_filename(w.round, name, fmt))
+        fname = (world_map_filename(w.name, w.round, fmt) if viewer is None
+                 else export_filename(w.name, w.round, player_by_id(w, viewer).name, fmt))
+        suggested = str(world_export_folder(w, Path(self._default_folder())) / fname)
         filters = ";;".join(FILTERS[f] for f in (fmt, *[f for f in FORMATS if f != fmt]))
         path, chosen = QFileDialog.getSaveFileName(self.window, "Export map", suggested, filters)
         if not path:
@@ -101,7 +103,7 @@ class ExportController:
         except OSError as exc:
             QMessageBox.critical(self.window, "Export failed", str(exc))
             return []
-        msg = f"Exported {len(paths)} map{'s' if len(paths) != 1 else ''} to {folder}"
+        msg = f"Exported {len(paths)} map{'s' if len(paths) != 1 else ''} to {world_export_folder(w, folder)}"
         self.window.statusBar().showMessage(msg, 8000)
         if not quiet:
             QMessageBox.information(self.window, "Maps exported", msg + ":\n\n" + "\n".join(p.name for p in paths))
@@ -112,14 +114,22 @@ class ExportController:
         if confirm and QMessageBox.question(
             self.window, "End round",
             f"End round {w.round}?\n\nThis recalculates vision, saves the round's memory, autosaves, "
-            f"advances to round {w.round + 1} and exports every player's map and the world map.",
+            f"exports every player's map and the world map for round {w.round}, "
+            f"and then advances to round {w.round + 1}.",
         ) != QMessageBox.Yes:
             return []
         if not w.settings.export_folder and self._ask_folder() is None:
             return []
         win = self.window
+        ending = w.round
         win.players.recalculate()  # 1. recalculate vision for every player
-        win.do(advance_round_action(w, w.round + 1))  # 2. save the round's memory, 4. advance
+        record = RecordMemoryAction(w, ending)
+        win.do(record)  # 2. save the round's memory
         win.autosave_if_due(force=True)  # 3. autosave
-        win.players.recalculate()  # vision for the new round, which the exports show
-        return self.export_all_maps(quiet=True)  # 5. export
+        paths = self.export_all_maps(quiet=True)  # 4. export, numbered with the round that is ending
+        # 5. advance the round last. Saving the memory and advancing undo as one step.
+        advance = SetRoundAction(ending + 1)
+        advance.apply(w)
+        win.history.replace_last(CompoundAction("End round", [record, advance]))
+        win.players.recalculate()
+        return paths

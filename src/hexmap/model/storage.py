@@ -33,7 +33,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 _KNOWN_KEYS = {
     "format", "format_version", "app_version", "width", "height", "orientation", "wrap",
     "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players", "pattern_images",
-    "icon_types", "memory",
+    "icon_types", "memory", "name",
 }
 
 
@@ -72,6 +72,7 @@ def world_to_dict(world: World) -> dict:
             "icon_types": [t.to_dict() for t in world.icon_types.values()],
             "players": [p.to_dict() for p in world.players],
             "memory": memory_to_doc(world.memory),
+            "name": world.name,
             "pattern_images": {
                 k: base64.b64encode(v).decode("ascii") for k, v in _used_patterns(world).items()
             },
@@ -137,6 +138,7 @@ def world_from_dict(doc: dict) -> World:
         world.icon_types = {t.id: t for t in (IconType.from_dict(d) for d in doc.get("icon_types", []))}
         world.players = players_from_list(doc.get("players", []))
         world.memory = memory_from_doc(doc.get("memory"))
+        world.name = str(doc.get("name") or "")  # older files: the app uses the file name
         world.pattern_images = {
             k: base64.b64decode(v) for k, v in (doc.get("pattern_images") or {}).items()
         }

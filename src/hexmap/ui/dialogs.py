@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from hexmap.model.app_settings import AppDefaults
@@ -30,6 +30,9 @@ class NewWorldDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("New world")
         form = QFormLayout()
+        self.name_edit = QLineEdit("New world")
+        self.name_edit.selectAll()
+        form.addRow("World name", self.name_edit)
         self.width_spin = _size_spin(defaults.width)
         self.height_spin = _size_spin(defaults.height)
         self.orientation = QComboBox()
@@ -47,6 +50,9 @@ class NewWorldDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.addLayout(form)
         lay.addWidget(_buttons(self))
+
+    def world_name(self) -> str:
+        return self.name_edit.text().strip() or "New world"
 
     def values(self) -> tuple[int, int, Orientation, Wrap]:
         return (

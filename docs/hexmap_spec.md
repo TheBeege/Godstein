@@ -31,6 +31,7 @@ Every change to the world goes through a single action system from stage 1, so t
 ## 3. Worlds and map management
 
 - Each world map and all connected information is saved as one file, so different worlds can be opened without losing information.
+- Each world has a **name**, set when it is created and changeable at any time. It is shown in the window title, suggested as the file name when saving, and used for the export folder and file names (section 9), so files from different worlds are easy to tell apart and never overwrite each other.
 - Map size can be set from 10×10 up to 300×300 hexes. The default for a new world is 100 wide by 75 tall, flat side up. A new world starts as all ocean.
 - **Hex orientation toggle:** point up or flat side up. Switching keeps all terrain and icons in the same column and row.
 - **Resizing** adds or removes columns and rows on the right and bottom only, so existing coordinates never change. The map can be resized at any time, but:
@@ -181,7 +182,7 @@ Default icon types:
 - Player maps can be exported as JPEG or PDF, in full colour.
 - A player's map shows only what that player sees (section 7, "Who sees what"), plus remembered hexes. Unknown hexes are white with a thin light grey outline (section 6, "Vision view"), so the export prints without large dark areas. Each remembered area is labelled "seen round N" in the margin of the export, next to that area.
 - Every export includes the player's name, the round number, hex coordinates, a terrain legend and an icon legend.
-- One action exports every player's map and a full world map as separate files, named `round#_playername` and `round#_world` (for example `round3_Alice.pdf`, `round3_world.pdf`). Player names are cleaned up for use in file names.
+- One action exports every player's map and a full world map as separate files, into a folder named after the world (inside the chosen export folder), named `worldname_round#_playername` and `worldname_round#_world` (for example `Eldoria/Eldoria_3_Alice.pdf`, `Eldoria/Eldoria_3_world.pdf`). World and player names are cleaned up for use in file and folder names.
 - Exports are cropped to the area the player can see or remember, plus a small margin. The export resolution (pixels per hex) is a setting.
 
 ### End round button
@@ -191,8 +192,8 @@ One button that, after a confirmation:
 1. recalculates vision for every player;
 2. saves the round's memory;
 3. autosaves;
-4. advances the round counter by 1;
-5. exports all player maps and the world map for the new round.
+4. exports all player maps and the world map for the round that is ending, numbered with that round;
+5. advances the round counter by 1, as the last step.
 
 ## 10. Saving, undo and autosave
 

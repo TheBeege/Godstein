@@ -8,6 +8,8 @@ built in the stages that spec lists.
 
 **Stage 1 – map, view and files**
 
+- Every world has a name, set in *File → New world…* and changed with *Map → Rename world…*. It shows in the window title and the sidebar, is suggested as the file name when saving, and names the export folder and files. Older world files take their file name as the world name.
+
 - Main window with a sidebar, the map area, a round counter and the vision view selector.
 - New worlds from 10×10 up to 300×300 hexes (default 100×75, flat side up, all ocean).
 - Zoom with the mouse wheel; pan by dragging with the middle or right mouse button, or with the arrow keys. *View → Fit map to window* (Ctrl+0) recentres.
@@ -65,10 +67,10 @@ built in the stages that spec lists.
 **Stage 6 – exports and End round**
 
 - *File → Export map…* (Ctrl+P) exports the map the vision view shows: one player's, or the whole world in the GM view. Pick PDF or JPEG in the save dialog.
-- *File → Export all maps…* writes every player's map and the full world map to a folder, named `round3_Alice.pdf`, `round3_world.pdf` and so on. Player names are cleaned up for file names.
+- *File → Export all maps…* writes every player's map and the full world map into a folder named after the world, inside the export folder you pick: `Eldoria/Eldoria_3_Alice.pdf`, `Eldoria/Eldoria_3_world.pdf` and so on (world name, round, player). Names are cleaned up for file names.
 - A player's map shows only what they see now and what they remember, cropped to that area plus one hex. Remembered areas are hatched and labelled "seen round N" in the left margin; hexes they never saw are white with a thin grey outline, so it prints well. Every export has the player's name, the round, hex coordinates, and a legend of the terrain, icons and players on it.
 - *World settings* sets the export format (PDF or JPEG) and the resolution (pixels per hex).
-- **End round** (toolbar) asks first, then recalculates vision, saves the round's memory, advances the round, autosaves, and exports every map for the new round into the export folder (asked for the first time, then remembered in the world). It is one undo step.
+- **End round** (toolbar) asks first, then recalculates vision, saves the round's memory, autosaves, exports every map numbered with the round that is ending, and advances the round as the last step. The export folder is asked for the first time, then remembered in the world. It is one undo step.
 
 ## Where the app keeps its files
 
