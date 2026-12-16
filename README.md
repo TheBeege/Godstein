@@ -81,7 +81,33 @@ built in the stages that spec lists.
 
 all inside `%APPDATA%\Hexmap` on Windows and `~/.config/hexmap` on Linux.
 
-## Running it
+## Installing
+
+Download the installer for your computer from the
+[Releases page](https://github.com/ThePhobomancer/Godstein/releases). No Python needed.
+
+- **Windows:** `Hexmap-<version>-windows-x64.exe`. It is the whole app in one file: put it
+  anywhere and double-click it. Windows may warn that it is from an unknown publisher
+  (the file is not code-signed); choose *More info → Run anyway*.
+- **Linux, Raspberry Pi OS (64-bit), Debian, Ubuntu:** `hexmap_<version>_arm64.deb` for
+  a Raspberry Pi, `hexmap_<version>_amd64.deb` for a normal PC. Install it with
+
+  ```bash
+  sudo apt install ./hexmap_0.1.0_arm64.deb
+  ```
+
+  which also installs the libraries Qt needs. Then start *Hexmap* from the menu (under
+  Games), run `hexmap`, or double-click a `.hexworld` file. Remove it with
+  `sudo apt remove hexmap`. Raspberry Pi OS needs the 64-bit version (Pi 3, 4 or 5);
+  the 32-bit one is not supported by Qt for Python.
+
+Each push to `main` builds the installers (*Actions → build installers*, downloadable
+as artifacts); pushing a tag such as `v0.2.0` publishes them as a release. To build one
+yourself: `pip install . pyinstaller`, then `python packaging/build.py exe` on Windows
+or `python packaging/build.py deb` on Linux (add `-c packaging/linux-constraints.txt`
+to the pip command there).
+
+## Running it from source
 
 You need Python 3.11 or newer.
 

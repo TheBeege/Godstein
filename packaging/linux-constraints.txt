@@ -1,0 +1,6 @@
+# Linux packages pin PySide6 6.8.0.2: it is the newest release whose arm64 wheels
+# run on glibc 2.31+ (later ones need 2.39, which Raspberry Pi OS 12 "bookworm" lacks).
+PySide6==6.8.0.2
+PySide6-Essentials==6.8.0.2
+PySide6-Addons==6.8.0.2
+shiboken6==6.8.0.2

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hexmap
+GenericName=Hexmap world tool
+Comment=Build and run a hexmap world for the Godstein TRPG
+Exec=hexmap %f
+Icon=hexmap
+Terminal=false
+Categories=Game;BoardGame;
+MimeType=application/x-hexworld;
+StartupWMClass=hexmap
