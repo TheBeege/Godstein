@@ -1,0 +1,10 @@
+{
+  "name": "Enchant",
+  "shape": "triangle",
+  "image": "enchant.svg",
+  "hidden_by_default": false,
+  "gives_vision": false,
+  "show_owners": false,
+  "vision_bonus": 0,
+  "order": 13
+}

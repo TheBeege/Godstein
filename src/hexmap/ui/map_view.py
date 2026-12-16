@@ -46,6 +46,10 @@ class MapView(QWidget):
         self._cache_scale = 1.0
         self._drag_start: QPointF | None = None
         self._drag_offset = QPointF()
+        # Layers drawn over the terrain that may also take mouse input (icons, ...).
+        # Each has paint(painter, view) and mouse_press/move/release/double_click(view, event),
+        # which return True when they used the event.
+        self.overlays: list = []
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(300, 200)
@@ -152,6 +156,8 @@ class MapView(QWidget):
                 p.setPen(QPen(colour, width))
                 p.setBrush(Qt.NoBrush)
                 p.drawPolygon(_polygon(cx + self.offset.x(), cy + self.offset.y(), w, self.scale))
+        for overlay in self.overlays:
+            overlay.paint(p, self)
         p.end()
 
     def _cache_scale_hint(self) -> float:
@@ -193,7 +199,16 @@ class MapView(QWidget):
         if steps:
             self.zoom_by(1.15 ** steps, event.position())
 
+    def _to_overlays(self, hook: str, event) -> bool:
+        return any(getattr(o, hook)(self, event) for o in self.overlays)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802
+        if not self._to_overlays("mouse_double_click", event):
+            self.mousePressEvent(event)
+
     def mousePressEvent(self, event) -> None:  # noqa: N802
+        if self._to_overlays("mouse_press", event):
+            return
         if event.button() in (Qt.MiddleButton, Qt.RightButton):
             self._drag_start = event.position()
             self._drag_offset = QPointF(self.offset)
@@ -204,6 +219,7 @@ class MapView(QWidget):
             self.update()
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        self._to_overlays("mouse_move", event)
         if self._drag_start is not None:
             self.offset = self._drag_offset + (event.position() - self._drag_start)
             self.update()
@@ -214,6 +230,7 @@ class MapView(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        self._to_overlays("mouse_release", event)
         if event.button() in (Qt.MiddleButton, Qt.RightButton):
             self._drag_start = None
             self.unsetCursor()

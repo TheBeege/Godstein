@@ -21,6 +21,7 @@ from hexmap.model.coords import format_coord
 from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, save_world
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
+from hexmap.ui.icon_panel import IconController
 from hexmap.ui.map_view import MapView
 
 FILE_FILTER = f"Hexmap worlds (*{FILE_EXTENSION});;All files (*)"
@@ -35,9 +36,11 @@ class MainWindow(QMainWindow):
         self.history: History | None = None
         self.map_view = MapView()
         self.setCentralWidget(self.map_view)
+        self.icons = IconController(self)
         self._build_sidebar()
         self._build_toolbar()
         self._build_menus()
+        self.icons.install_menu(self.menuBar())
         self.statusBar()
         self.hover_label = QLabel()
         self.statusBar().addPermanentWidget(self.hover_label)
@@ -66,6 +69,7 @@ class MainWindow(QMainWindow):
         form.addRow("Hex", self.sel_coord)
         form.addRow("Terrain", self.sel_terrain)
         lay.addWidget(info)
+        lay.addWidget(self.icons.panel)
 
         players = QGroupBox("Players")
         pl = QVBoxLayout(players)
@@ -223,6 +227,7 @@ class MainWindow(QMainWindow):
         return self._write(p)
 
     def _write(self, path: Path) -> bool:
+        self.icons.before_save()
         try:
             save_world(self.world, path)
         except OSError as exc:
@@ -351,6 +356,7 @@ class MainWindow(QMainWindow):
         self._show_selected(self.map_view.selected)
         self._refresh_undo()
         self._refresh_title()
+        self.icons.refresh()
 
     def _refresh_world_info(self) -> None:
         w = self.world

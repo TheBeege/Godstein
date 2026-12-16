@@ -1,0 +1,10 @@
+{
+  "name": "Fortress",
+  "shape": "square",
+  "image": "fortress.svg",
+  "hidden_by_default": false,
+  "gives_vision": true,
+  "show_owners": true,
+  "vision_bonus": 0,
+  "order": 6
+}

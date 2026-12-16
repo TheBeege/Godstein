@@ -1,0 +1,10 @@
+{
+  "name": "Scout",
+  "shape": "hexagon",
+  "image": "scout.svg",
+  "hidden_by_default": true,
+  "gives_vision": true,
+  "show_owners": true,
+  "vision_bonus": 0,
+  "order": 16
+}

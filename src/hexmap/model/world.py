@@ -65,8 +65,8 @@ class WorldSettings:
 
 @dataclass
 class Icon:
-    """Placed icon. Placing and drawing icons arrives in stage 3; the model is here
-    so resizing can warn about icons it would delete and the save format holds them."""
+    """A placed icon. `owners` holds player ids; `vision_bonus` None means the icon
+    type's bonus is used. See hexmap.model.icons for types and helpers."""
 
     id: int
     type_id: str
@@ -114,6 +114,7 @@ class World:
         fill = OCEAN_ID if OCEAN_ID in self.terrain_types else CORRUPTED_ID
         self.grid: list[str] = [fill] * (width * height)
         self.icons: list[Icon] = []
+        self.icon_types: dict = {}  # id -> IconType: copies of the icon types this world uses
         self.players: list[dict] = []  # filled in by stage 4
         self.extra: dict = {}  # data from newer files that this version does not use
 

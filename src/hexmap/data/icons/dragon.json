@@ -1,0 +1,10 @@
+{
+  "name": "Dragon",
+  "shape": "circle",
+  "image": "dragon.svg",
+  "hidden_by_default": false,
+  "gives_vision": false,
+  "show_owners": false,
+  "vision_bonus": 0,
+  "order": 10
+}

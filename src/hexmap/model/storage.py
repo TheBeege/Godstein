@@ -16,6 +16,7 @@ from typing import Callable
 
 from hexmap import __version__
 from hexmap.model.geometry import Orientation
+from hexmap.model.icons import IconType
 from hexmap.model.terrain import CORRUPTED_ID, TerrainType, ensure_corrupted
 from hexmap.model.world import Icon, World, WorldSettings, Wrap, validate_size
 
@@ -29,6 +30,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 _KNOWN_KEYS = {
     "format", "format_version", "app_version", "width", "height", "orientation", "wrap",
     "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players",
+    "icon_types",
 }
 
 
@@ -64,6 +66,7 @@ def world_to_dict(world: World) -> dict:
             "terrain_palette": palette,
             "terrain_rows": rows,
             "icons": [i.to_dict() for i in world.icons],
+            "icon_types": [t.to_dict() for t in world.icon_types.values()],
             "players": world.players,
         }
     )
@@ -112,6 +115,7 @@ def world_from_dict(doc: dict) -> World:
             palette[i] if 0 <= i < len(palette) else CORRUPTED_ID for row in rows for i in row
         ]
         world.icons = [Icon.from_dict(i) for i in doc.get("icons", [])]
+        world.icon_types = {t.id: t for t in (IconType.from_dict(d) for d in doc.get("icon_types", []))}
         world.players = list(doc.get("players", []))
         world.extra = {k: v for k, v in doc.items() if k not in _KNOWN_KEYS}
     except WorldFileError:

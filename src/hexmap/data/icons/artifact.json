@@ -1,0 +1,10 @@
+{
+  "name": "Artifact",
+  "shape": "hexagon",
+  "image": "artifact.svg",
+  "hidden_by_default": true,
+  "gives_vision": false,
+  "show_owners": true,
+  "vision_bonus": 0,
+  "order": 15
+}

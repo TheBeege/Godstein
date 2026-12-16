@@ -1,0 +1,10 @@
+{
+  "name": "Hamlet",
+  "shape": "square",
+  "image": "hamlet.svg",
+  "hidden_by_default": false,
+  "gives_vision": true,
+  "show_owners": true,
+  "vision_bonus": 0,
+  "order": 1
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Underworld entrance",
+  "shape": "triangle",
+  "image": "underworld_entrance.svg",
+  "hidden_by_default": true,
+  "gives_vision": false,
+  "show_owners": false,
+  "vision_bonus": 0,
+  "order": 12
+}
