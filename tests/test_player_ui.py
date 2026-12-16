@@ -137,21 +137,21 @@ def test_round_advance_records_memory_and_the_view_shows_it(window):
     w.players = [Player("p1", "Alice", vision=1)]
     w.icons = [Icon(1, "town", 1, 5, owners=["p1"]), Icon(2, "beast", 2, 5)]
     window.players.refresh()
-    window.round_spin.setValue(2)  # records round 1
-    assert 1 in w.memory["p1"]
+    window.round_spin.setValue(1)  # records round 0, the setup
+    assert 0 in w.memory["p1"]
     window.do(MoveIconAction(1, 15, 5))
-    window.round_spin.setValue(3)
+    window.round_spin.setValue(2)
     window.players.set_viewer("p1")
     beast = [i for i in window.icons.layer.displayed(w) if i.id == 2]
     assert beast and isinstance(beast[0], RememberedIcon) and beast[0].faded
-    assert window.players.hover_text((2, 5)) == "Grassland, seen round 1"
+    assert window.players.hover_text((2, 5)) == "Grassland, seen round 0"
     assert window.players.hover_text((10, 1)) == "unknown"
     assert window.players.hover_text((15, 5)) is None  # in sight: the live map
     for zoom in (1, 8):
         window.map_view.zoom_by(zoom)
         window.map_view.grab()
-    window.round_spin.setValue(1)  # back in time: nothing of round 2 or later
+    window.round_spin.setValue(0)  # back in time: nothing of round 1 or later
     assert window.players.current_view().past
-    window.undo()  # back to round 3
-    window.undo()  # undo advancing to round 3, which also takes back the memory of round 2
-    assert w.round == 2 and 2 not in w.memory["p1"] and 1 in w.memory["p1"]
+    window.undo()  # back to round 2
+    window.undo()  # undo advancing to round 2, which also takes back the memory of round 1
+    assert w.round == 1 and 1 not in w.memory["p1"] and 0 in w.memory["p1"]

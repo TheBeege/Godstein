@@ -158,7 +158,7 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         tb.addWidget(QLabel(" Round "))
         self.round_spin = QSpinBox()
-        self.round_spin.setRange(1, 9999)
+        self.round_spin.setRange(0, 9999)
         self.round_spin.valueChanged.connect(self._on_round_changed)
         tb.addWidget(self.round_spin)
         tb.addSeparator()
@@ -451,7 +451,7 @@ class MainWindow(QMainWindow):
 
     def resize_map(self) -> None:
         w = self.world
-        if w.round >= 2 and QMessageBox.warning(
+        if w.round >= 1 and QMessageBox.warning(
             self, "Resize during play",
             f"The round counter is {w.round}. Resizing now changes the map players already know.\n\nContinue?",
             QMessageBox.Yes | QMessageBox.Cancel,

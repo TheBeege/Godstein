@@ -99,8 +99,8 @@ class SetRoundAction(Action):
     affects = frozenset({ROUND})
 
     def __init__(self, round_number: int) -> None:
-        if round_number < 1:
-            raise ValueError("Round must be 1 or higher")
+        if round_number < 0:
+            raise ValueError("Round must be 0 or higher")
         self.round = round_number
         self._old: int | None = None
 

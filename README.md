@@ -10,7 +10,7 @@ built in the stages that spec lists.
 
 - Every world has a name, set in *File → New world…* and changed with *Map → Rename world…*. It shows in the window title and the sidebar, is suggested as the file name when saving, and names the export folder and files. Older world files take their file name as the world name.
 
-- Main window with a sidebar, the map area, a round counter and the vision view selector.
+- Main window with a sidebar, the map area, a round counter and the vision view selector. New worlds start at round 0, the setup round: the first End round exports the initial placements as round 0. Resizing warns from round 1 on, once players have maps.
 - New worlds from 10×10 up to 300×300 hexes (default 100×75, flat side up, all ocean).
 - Zoom with the mouse wheel; pan by dragging with the middle or right mouse button, or with the arrow keys. *View → Fit map to window* (Ctrl+0) recentres.
 - Hex coordinates like `034-012`, drawn once you zoom in far enough to read them.

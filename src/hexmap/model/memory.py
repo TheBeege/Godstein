@@ -66,7 +66,7 @@ def knowledge(world: World, player_id: str, upto_round: int) -> dict[Hex, HexMem
 
 
 def latest_recorded(world: World) -> int:
-    return max((r for rounds in world.memory.values() for r in rounds), default=0)
+    return max((r for rounds in world.memory.values() for r in rounds), default=-1)
 
 
 def round_entries(world: World, player_id: str, rnd: int) -> dict[Hex, tuple[str, list[dict]]]:

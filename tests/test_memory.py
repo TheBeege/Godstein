@@ -52,14 +52,14 @@ def game(lib):
 def test_seen_hexes_are_remembered_with_their_terrain(game):
     w = game.w
     w.icons = [Icon(1, "town", 2, 5, owners=["p1"])]
-    game.next_round()  # round 1 recorded: Alice saw around (2, 5)
+    game.next_round()  # round 0 recorded: Alice saw around (2, 5)
     game.h.push(MoveIconAction(1, 15, 5))
     game.h.push(SetTerrainAction([(3, 5)], "desert"))  # changed after she left
     game.next_round()
     v = game.view()
     assert (15, 5) in v.live and (3, 5) not in v.live
     m = v.remembered((3, 5))
-    assert m is not None and m.terrain == "grassland" and m.round == 1
+    assert m is not None and m.terrain == "grassland" and m.round == 0
     assert v.remembered((15, 5)) is None  # in sight now
     assert v.known.get((10, 5)) is None  # never seen
 
@@ -68,12 +68,12 @@ def test_seeing_a_hex_again_replaces_its_memory(game):
     w = game.w
     w.icons = [Icon(1, "town", 2, 5, owners=["p1"]), Icon(2, "beast", 3, 5)]
     game.next_round()
-    assert [s["id"] for s in knowledge(w, "p1", 1)[(3, 5)].icons] == [2]
+    assert [s["id"] for s in knowledge(w, "p1", 0)[(3, 5)].icons] == [2]
     game.h.push(DeleteIconsAction([2]))
     game.h.push(SetTerrainAction([(3, 5)], "forest"))
     game.next_round()
-    k = knowledge(w, "p1", 2)[(3, 5)]
-    assert (k.terrain, k.icons, k.round) == ("forest", [], 2)
+    k = knowledge(w, "p1", 1)[(3, 5)]
+    assert (k.terrain, k.icons, k.round) == ("forest", [], 1)
 
 
 def test_only_changes_are_stored_each_round(game):
@@ -82,10 +82,10 @@ def test_only_changes_are_stored_each_round(game):
     game.next_round()
     game.h.push(MoveIconAction(1, 15, 5))
     game.recalc()
-    seen_in_round_2 = set(w.vision["p1"].hexes)
+    seen_in_round_1 = set(w.vision["p1"].hexes)
     game.next_round()
-    assert set(w.memory["p1"][2]) == seen_in_round_2  # only what was seen that round
-    assert len(seen_in_round_2) < 25 and all(abs(c - 15) <= 2 for c, _ in seen_in_round_2)
+    assert set(w.memory["p1"][1]) == seen_in_round_1  # only what was seen that round
+    assert len(seen_in_round_1) < 25 and all(abs(c - 15) <= 2 for c, _ in seen_in_round_1)
 
 
 def test_hidden_icons_stay_remembered_until_a_scout_looks_again(game):
@@ -96,16 +96,16 @@ def test_hidden_icons_stay_remembered_until_a_scout_looks_again(game):
         Icon(3, "underworld_entrance", 4, 5, hidden=True),
     ]
     game.next_round()
-    assert any(s["id"] == 3 for s in knowledge(w, "p1", 1)[(4, 5)].icons)
+    assert any(s["id"] == 3 for s in knowledge(w, "p1", 0)[(4, 5)].icons)
     game.h.push(MoveIconAction(2, 15, 1))  # the scout leaves; the town still sees (4, 5), but no scout does
     game.next_round()
-    assert any(s["id"] == 3 for s in knowledge(w, "p1", 2)[(4, 5)].icons)  # still remembered
+    assert any(s["id"] == 3 for s in knowledge(w, "p1", 1)[(4, 5)].icons)  # still remembered
     game.h.push(DeleteIconsAction([3]))
     game.next_round()
-    assert any(s["id"] == 3 for s in knowledge(w, "p1", 3)[(4, 5)].icons)  # not seen gone: no scout
+    assert any(s["id"] == 3 for s in knowledge(w, "p1", 2)[(4, 5)].icons)  # not seen gone: no scout
     game.h.push(MoveIconAction(2, 5, 5))  # the scout comes back
     game.next_round()
-    assert knowledge(w, "p1", 4)[(4, 5)].icons == []
+    assert knowledge(w, "p1", 3)[(4, 5)].icons == []
 
 
 def test_losing_ownership_keeps_the_last_view(game):
@@ -125,34 +125,34 @@ def test_losing_ownership_keeps_the_last_view(game):
 def test_lowering_the_round_shows_what_was_known_then(game):
     w = game.w
     w.icons = [Icon(1, "town", 2, 5, owners=["p1"])]
-    game.next_round()  # recorded round 1
+    game.next_round()  # recorded round 0
     game.h.push(MoveIconAction(1, 8, 5))
-    game.next_round()  # recorded round 2
+    game.next_round()  # recorded round 1
     game.h.push(MoveIconAction(1, 14, 5))
-    game.next_round()  # recorded round 3, now in round 4
-    game.h.push(SetRoundAction(2))
+    game.next_round()  # recorded round 2, now in round 3
+    game.h.push(SetRoundAction(1))
     v = game.view()
     assert v.past
     assert (14, 5) not in v.known  # information from later rounds is never shown
-    assert v.known[(8, 5)].round == 2 and v.remembered((8, 5)) is None  # in sight that round
-    assert v.remembered((2, 5)).round == 1
-    # advancing again from round 2 replaces the later memory
+    assert v.known[(8, 5)].round == 1 and v.remembered((8, 5)) is None  # in sight that round
+    assert v.remembered((2, 5)).round == 0
+    # advancing again from round 1 replaces the later memory
     game.h.push(MoveIconAction(1, 18, 5))
     game.next_round()
-    assert sorted(w.memory["p1"]) == [1, 2]
-    assert (18, 5) in w.memory["p1"][2] and (8, 5) not in w.memory["p1"][2]
-    assert w.round == 3 and not game.view().past
+    assert sorted(w.memory["p1"]) == [0, 1]
+    assert (18, 5) in w.memory["p1"][1] and (8, 5) not in w.memory["p1"][1]
+    assert w.round == 2 and not game.view().past
 
 
 def test_advance_is_one_undo_step_and_restores_memory(game):
     w = game.w
     w.icons = [Icon(1, "town", 2, 5, owners=["p1"])]
     game.next_round()
-    assert w.round == 2 and 1 in w.memory["p1"]
+    assert w.round == 1 and 0 in w.memory["p1"]
     game.h.undo()
-    assert w.round == 1 and w.memory == {}
+    assert w.round == 0 and w.memory == {}
     game.h.redo()
-    assert 1 in w.memory["p1"]
+    assert 0 in w.memory["p1"]
 
 
 def test_memory_off_remembers_nothing(game):
@@ -177,4 +177,4 @@ def test_memory_is_saved_and_deleted_with_the_player(game, tmp_path):
     game.h.push(DeletePlayerAction("p1"))
     assert w.memory == {}
     game.h.undo()
-    assert 1 in w.memory["p1"]
+    assert 0 in w.memory["p1"]

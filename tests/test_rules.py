@@ -36,8 +36,8 @@ def test_resize_to_odd_width_while_wrapping_suggests_even():
 
 def test_resize_round_warning():
     w = World(20, 20)
-    assert not plan_resize(w, 30, 30).round_warning
-    w.round = 2
+    assert not plan_resize(w, 30, 30).round_warning  # round 0: setup
+    w.round = 1
     assert plan_resize(w, 30, 30).round_warning
 
 

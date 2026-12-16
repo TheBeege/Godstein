@@ -24,7 +24,7 @@ def test_round_counter_is_undoable(window):
     assert window.world.round == 3
     assert window.isWindowModified()
     window.undo()
-    assert window.world.round == 1 and window.round_spin.value() == 1
+    assert window.world.round == 0 and window.round_spin.value() == 0
 
 
 def test_toggle_orientation(window):

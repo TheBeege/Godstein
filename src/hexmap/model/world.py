@@ -111,7 +111,7 @@ class World:
         self.height = height
         self.orientation = orientation
         self.wrap = wrap
-        self.round = 1
+        self.round = 0  # round 0 is the starting setup: the first maps show initial placements
         self.name = "New world"
         self.settings = settings.copy() if settings else WorldSettings()
         self.terrain_types = terrain_types if terrain_types is not None else default_terrain_types()

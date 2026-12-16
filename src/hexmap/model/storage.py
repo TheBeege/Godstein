@@ -126,7 +126,7 @@ def world_from_dict(doc: dict) -> World:
             WorldSettings.from_dict(doc.get("settings")),
             types,
         )
-        world.round = max(1, int(doc.get("round", 1)))
+        world.round = max(0, int(doc.get("round", 0)))
         palette = [p if p in types else CORRUPTED_ID for p in doc["terrain_palette"]]
         rows = doc["terrain_rows"]
         if len(rows) != height or any(len(row) != width for row in rows):

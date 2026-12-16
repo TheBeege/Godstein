@@ -10,7 +10,7 @@ def test_new_world_defaults():
     assert (w.width, w.height) == (100, 75)
     assert w.orientation is Orientation.FLAT
     assert w.wrap is Wrap.OFF
-    assert w.round == 1
+    assert w.round == 0  # round 0 is the setup round
     assert set(w.grid) == {OCEAN_ID}
     assert w.settings.map_memory is True
 

@@ -25,7 +25,7 @@ Every change to the world goes through a single action system from stage 1, so t
 
 - A **sidebar** with tool buttons, terrain and painting tools, information about the selected hex and icons, and the list of players.
 - A larger **map area** showing the whole hexmap, with zoom (mouse wheel) and pan (drag with the middle or right mouse button, or the arrow keys).
-- A **round counter** that the GM can increase or decrease.
+- A **round counter** that the GM can increase or decrease. A new world starts at **round 0**, the setup: the first maps exported (at the end of round 0) show only the initial placements.
 - A **vision view selector**: "All (GM view)" or one player. Only one player's vision can be shown at a time.
 
 ## 3. Worlds and map management
@@ -35,7 +35,7 @@ Every change to the world goes through a single action system from stage 1, so t
 - Map size can be set from 10×10 up to 300×300 hexes. The default for a new world is 100 wide by 75 tall, flat side up. A new world starts as all ocean.
 - **Hex orientation toggle:** point up or flat side up. Switching keeps all terrain and icons in the same column and row.
 - **Resizing** adds or removes columns and rows on the right and bottom only, so existing coordinates never change. The map can be resized at any time, but:
-  - show a warning if the round counter is 2 or higher;
+  - show a warning if the round counter is 1 or higher (play has begun, and players already have maps);
   - when shrinking, warn and list the hexes with icons that will be deleted.
 - **Wrap-around** (world setting): off (default), left to right, top to bottom, or both. When an edge wraps, vision continues across it onto the opposite edge. When wrap-around is off, vision stops at the map edge.
   - For the hexes to line up across a wrapped edge, flat-side-up maps need an even number of columns to wrap left to right, and point-up maps need an even number of rows to wrap top to bottom.

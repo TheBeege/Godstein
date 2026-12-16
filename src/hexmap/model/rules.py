@@ -67,7 +67,7 @@ def _plan(world: World, width: int, height: int, orientation: Orientation, wrap:
 
 def plan_resize(world: World, width: int, height: int) -> ChangePlan:
     plan = _plan(world, width, height, world.orientation, world.wrap)
-    plan.round_warning = world.round >= 2
+    plan.round_warning = world.round >= 1  # play has begun: round 0 maps have gone out
     return plan
 
 
