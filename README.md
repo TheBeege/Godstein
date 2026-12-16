@@ -34,7 +34,17 @@ pip install -e ".[dev]"
 hexmap
 ```
 
-**Linux:**
+**Linux** (including Raspberry Pi OS):
+
+Qt 6.5 and newer needs the `xcb-cursor` library to open a window under X11. Without it
+the app stops with "Could not load the Qt platform plugin "xcb"". Install it first
+(Debian, Ubuntu, Raspberry Pi OS):
+
+```bash
+sudo apt install libxcb-cursor0
+```
+
+Then:
 
 ```bash
 git clone https://github.com/ThePhobomancer/godstein.git
