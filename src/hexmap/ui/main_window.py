@@ -25,6 +25,7 @@ from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, sav
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
 from hexmap.ui.icon_panel import IconController
+from hexmap.ui.player_panel import PlayerController
 from hexmap.ui.map_view import MAX_RADIUS, MapView, Tool
 from hexmap.ui.terrain_dialog import TerrainTypesDialog, swatch
 
@@ -42,6 +43,7 @@ class MainWindow(QMainWindow):
         self.map_view = MapView()
         self.setCentralWidget(self.map_view)
         self.icons = IconController(self)
+        self.players = PlayerController(self)
         self._build_sidebar()
         self._build_toolbar()
         self._build_menus()
@@ -120,13 +122,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(info)
         lay.addWidget(self.icons.panel)
 
-        players = QGroupBox("Players")
-        pl = QVBoxLayout(players)
-        self.player_list = QListWidget()
-        self.player_list.setEnabled(False)
-        pl.addWidget(self.player_list)
-        self.player_list.setMaximumHeight(90)
-        lay.addWidget(players)
+        lay.addWidget(self.players.panel)
 
         world_box = QGroupBox("World")
         wf = QFormLayout(world_box)
@@ -161,8 +157,12 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         tb.addWidget(QLabel(" Vision view "))
         self.vision_combo = QComboBox()
-        self.vision_combo.addItem("All (GM view)")
+        self.vision_combo.addItem("All (GM view)", None)
+        self.vision_combo.setMinimumContentsLength(14)
+        self.vision_combo.currentIndexChanged.connect(self.players._on_viewer_changed)
         tb.addWidget(self.vision_combo)
+        tb.addSeparator()
+        self.players.build_toolbar(tb)
         self.addToolBar(Qt.TopToolBarArea, tb)
 
     def _act(self, menu, text, slot, shortcut=None) -> QAction:
@@ -486,10 +486,14 @@ class MainWindow(QMainWindow):
 
     def _on_round_changed(self, value: int) -> None:
         if self.world and value != self.world.round:
+            advancing = value > self.world.round
             self.do(SetRoundAction(value))
+            if advancing:
+                self.players.recalculate()  # vision is recalculated when the round advances
 
     # ---- refresh ----------------------------------------------------------------
     def _on_world_changed(self, affects: frozenset, action: Action) -> None:
+        self.players.on_action(action)
         if MAP in affects:
             self.map_view.invalidate(action.changed_hexes)
         self._refresh_all(terrain_types_changed=action.changed_hexes is None)
@@ -505,6 +509,7 @@ class MainWindow(QMainWindow):
         self._refresh_undo()
         self._refresh_title()
         self.icons.refresh()
+        self.players.refresh()
 
     def _refresh_terrain_lists(self) -> None:
         w = self.world

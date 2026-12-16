@@ -305,7 +305,7 @@ class DeleteTerrainTypeAction(Action):
         self.terrain_id = terrain_id
         self._old_types: dict | None = None
         self._hexes: list[int] = []
-        self._player_costs: list[tuple[int, object]] = []
+        self._player_costs: list[tuple[str, float]] = []
 
     def apply(self, world: World) -> None:
         if world.terrain_types.get(self.terrain_id, None) is None:
@@ -318,14 +318,15 @@ class DeleteTerrainTypeAction(Action):
         for i in self._hexes:
             world.grid[i] = CORRUPTED_ID
         self._player_costs = []
-        for n, player in enumerate(world.players):
-            costs = player.get("terrain_costs") if isinstance(player, dict) else None
-            if costs and self.terrain_id in costs:
-                self._player_costs.append((n, costs.pop(self.terrain_id)))
+        for player in world.players:
+            if self.terrain_id in player.terrain_costs:
+                self._player_costs.append((player.id, player.terrain_costs.pop(self.terrain_id)))
 
     def revert(self, world: World) -> None:
         world.terrain_types = dict(self._old_types)
         for i in self._hexes:
             world.grid[i] = self.terrain_id
-        for n, value in self._player_costs:
-            world.players[n].setdefault("terrain_costs", {})[self.terrain_id] = value
+        for pid, value in self._player_costs:
+            for player in world.players:
+                if player.id == pid:
+                    player.terrain_costs[self.terrain_id] = value

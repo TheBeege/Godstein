@@ -44,6 +44,7 @@ class IconType:
     gives_vision: bool = True
     show_owners: bool = True
     vision_bonus: float = 0.0
+    reveals_hidden: bool = False  # scouts: reveal every icon in range, hidden ones too
     order: int = 1000
     image_name: str | None = None  # file name of the image, for example "town.svg"
     image_data: bytes | None = field(default=None, repr=False)
@@ -61,6 +62,7 @@ class IconType:
             "gives_vision": self.gives_vision,
             "show_owners": self.show_owners,
             "vision_bonus": self.vision_bonus,
+            "reveals_hidden": self.reveals_hidden,
             "order": self.order,
         }
 
@@ -88,6 +90,7 @@ class IconType:
             gives_vision=bool(data.get("gives_vision", shape in ("square", "hexagon"))),
             show_owners=bool(data.get("show_owners", shape in ("square", "hexagon"))),
             vision_bonus=bonus,
+            reveals_hidden=bool(data.get("reveals_hidden", False)),
             order=order,
             image_name=image_name if image_name is not None else data.get("image"),
             image_data=image_data,

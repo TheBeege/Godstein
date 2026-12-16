@@ -6,5 +6,6 @@
   "gives_vision": true,
   "show_owners": true,
   "vision_bonus": 0,
-  "order": 16
+  "order": 16,
+  "reveals_hidden": true
 }

@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from hexmap.model.players import Player
+
 from hexmap.model.actions import History, ResizeAction
 from hexmap.model.icon_actions import (
     DeleteIconsAction, EditIconAction, MoveIconAction, PlaceIconAction, RemovePlayerOwnershipAction,
@@ -126,7 +128,7 @@ def test_change_type_keeps_everything_else(library):
 
 def test_owners_add_and_remove_including_last(library):
     w = World(10, 10)
-    w.players = [{"id": "p1", "name": "Alice", "color": "#FF0000"}, {"id": "p2", "name": "Bob", "color": "#0000FF"}]
+    w.players = [Player("p1", "Alice", "#FF0000"), Player("p2", "Bob", "#0000FF")]
     h = History(w)
     h.push(PlaceIconAction(Icon(1, "town", 0, 0), library["town"]))
     icon = icon_by_id(w, 1)

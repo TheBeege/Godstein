@@ -35,6 +35,9 @@ class IconLayer(QObject):
         self.library = library  # returns the app's icon library
         self.do = do  # pushes an action onto the world's history
         self.selected_id: int | None = None
+        # Set by the vision view: which icons and owner names the current viewer sees.
+        self.icon_filter: Callable | None = None  # (world, icon) -> bool
+        self.owner_filter: Callable | None = None  # (world, icon) -> list of player ids
         self.placing: str | None = None  # type id being placed
         self._drag_id: int | None = None
         self._drag_from: tuple[int, int] | None = None
@@ -85,13 +88,28 @@ class IconLayer(QObject):
         hexpos = view.hex_at(pos)
         if hexpos is None:
             return None
-        icons = icons_at(view.world, *hexpos)
+        icons = self._shown_by_hex(view.world).get(hexpos, [])
         cell, _ = icon_slots(len(icons))
         pad = (cell * (1 - ICON_FILL) / 2) * view.scale  # the whole grid cell counts
         for icon, rect in self._slot_rects(view, *hexpos, icons):
             if rect.adjusted(-pad, -pad, pad, pad).contains(pos):
                 return icon
         return None
+
+    def shown(self, world, icon) -> bool:
+        return self.icon_filter is None or self.icon_filter(world, icon)
+
+    def owners_of(self, world, icon) -> list[str]:
+        return list(icon.owners) if self.owner_filter is None else self.owner_filter(world, icon)
+
+    def _shown_by_hex(self, world) -> dict:
+        if self.icon_filter is None:
+            return icons_by_hex(world)
+        out: dict = {}
+        for icon in world.icons:
+            if self.icon_filter(world, icon):
+                out.setdefault((icon.col, icon.row), []).append(icon)
+        return out
 
     # ---- painting ----------------------------------------------------------------
     def paint(self, p: QPainter, view) -> None:
@@ -107,7 +125,7 @@ class IconLayer(QObject):
         p.setRenderHint(QPainter.SmoothPixmapTransform, True)
         font = QFont()
         names: list[tuple[QRectF, Icon]] = []  # drawn after every icon, so they stay readable
-        for (col, row), icons in icons_by_hex(w).items():
+        for (col, row), icons in self._shown_by_hex(w).items():
             if not (c0 <= col <= c1 and r0 <= row <= r1):
                 continue
             if not show_icons:
@@ -127,13 +145,14 @@ class IconLayer(QObject):
                     p.setPen(QPen(SELECT_COLOUR, 2.0))
                     p.setBrush(Qt.NoBrush)
                     p.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), 3, 3)
-                if icon.owners:
+                owners = self.owners_of(w, icon)
+                if owners:
                     if size >= OWNER_NAMES_MIN_ICON_PX:
-                        names.append((rect, icon))
+                        names.append((rect, owners))
                     else:
-                        self._paint_owner_dots_for(p, rect, icon, w)
-        for rect, icon in names:
-            self._paint_owner_names(p, font, rect, icon, w)
+                        self._paint_owner_dots_for(p, rect, owners, w)
+        for rect, owners in names:
+            self._paint_owner_names(p, font, rect, owners, w)
         if self._drag_id is not None and self._drag_to not in (None, self._drag_from):
             icon = icon_by_id(w, self._drag_id)
             if icon is not None:
@@ -145,7 +164,7 @@ class IconLayer(QObject):
                 p.setOpacity(1.0)
         p.restore()
 
-    def _paint_owner_names(self, p: QPainter, font: QFont, rect: QRectF, icon: Icon, world) -> None:
+    def _paint_owner_names(self, p: QPainter, font: QFont, rect: QRectF, owners: list[str], world) -> None:
         """Each owner's name on its own line under the icon, in the player's colour."""
         px = max(8.0, min(14.0, rect.width() * 0.3))
         font.setPixelSize(int(px))
@@ -153,7 +172,7 @@ class IconLayer(QObject):
         fm = QFontMetricsF(font)
         halo = QPen(QColor(0, 0, 0, 170), max(1.5, px / 5), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         y = rect.bottom() + 1
-        for pid in icon.owners:
+        for pid in owners:
             info = player_info(world, pid)
             name, colour = info if info else (f"? {pid}", "#DDDDDD")
             y += fm.ascent()
@@ -163,11 +182,11 @@ class IconLayer(QObject):
             p.fillPath(path, QColor(colour))
             y += fm.descent()
 
-    def _paint_owner_dots_for(self, p: QPainter, rect: QRectF, icon: Icon, world) -> None:
+    def _paint_owner_dots_for(self, p: QPainter, rect: QRectF, owners: list[str], world) -> None:
         r = max(1.5, min(4.0, rect.width() * 0.16))
-        n = len(icon.owners)
+        n = len(owners)
         y = rect.bottom() + r + 1
-        for i, pid in enumerate(icon.owners):
+        for i, pid in enumerate(owners):
             info = player_info(world, pid)
             x = rect.center().x() + (i - (n - 1) / 2) * (2 * r + 1)
             p.setPen(QPen(QColor(0, 0, 0, 180), 0.8))
@@ -177,7 +196,7 @@ class IconLayer(QObject):
     def _paint_owner_dots(self, p: QPainter, view, col: int, row: int, icons: list[Icon]) -> None:
         """Zoomed out too far for icons: a small dot in each owner's colour."""
         w = view.world
-        owners = list(dict.fromkeys(pid for icon in icons for pid in icon.owners))
+        owners = list(dict.fromkeys(pid for icon in icons for pid in self.owners_of(w, icon)))
         if not owners:
             return
         cx, cy = hex_center(col, row, w.orientation, view.scale)

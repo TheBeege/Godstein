@@ -1,5 +1,6 @@
 import pytest
 
+from hexmap.model.players import Player
 from hexmap.model.actions import (
     AddTerrainTypeAction, DeleteTerrainTypeAction, EditTerrainTypeAction, History,
 )
@@ -31,16 +32,16 @@ def test_delete_terrain_turns_hexes_corrupted_and_removes_player_settings():
     w = World(10, 10)
     w.set_terrain_at(1, 1, "forest")
     w.set_terrain_at(2, 2, "forest")
-    w.players = [{"name": "Alice", "terrain_costs": {"forest": 0.5, "hills": 3}}, {"name": "Bob"}]
+    w.players = [Player("p1", "Alice", terrain_costs={"forest": 0.5, "hills": 3}), Player("p2", "Bob")]
     h = History(w)
     h.push(DeleteTerrainTypeAction("forest"))
     assert "forest" not in w.terrain_types
     assert w.terrain_at(1, 1) == w.terrain_at(2, 2) == CORRUPTED_ID
-    assert w.players[0]["terrain_costs"] == {"hills": 3}
+    assert w.players[0].terrain_costs == {"hills": 3}
     h.undo()
     assert w.terrain_at(1, 1) == "forest"
     assert list(w.terrain_types)[1] == "forest"  # back in its old place
-    assert w.players[0]["terrain_costs"] == {"forest": 0.5, "hills": 3}
+    assert w.players[0].terrain_costs == {"forest": 0.5, "hills": 3}
 
 
 def test_grassland_can_be_deleted_but_corrupted_cannot():

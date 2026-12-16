@@ -2,6 +2,8 @@
 
 import pytest
 
+from hexmap.model.players import Player
+
 pytest.importorskip("pytestqt")
 
 from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
@@ -100,7 +102,7 @@ def test_hide_and_delete_selected_icon(window, qtbot):
 
 
 def test_edit_dialog_changes_type_name_and_owners(window, monkeypatch):
-    window.world.players = [{"id": "p1", "name": "Alice", "color": "#ff0000"}]
+    window.world.players = [Player("p1", "Alice", "#ff0000")]
     window.world.icons = [Icon(1, "village", 1, 1, notes="keep me")]
     window.icons.refresh()
 
@@ -153,7 +155,7 @@ def test_icons_survive_save_and_reopen(window, qtbot, tmp_path):
 
 @pytest.mark.parametrize("zoom", [0.2, 1, 3])
 def test_renders_icons_at_every_zoom(window, zoom):
-    window.world.players = [{"id": "p1", "name": "Alice", "color": "#ff0000"}]
+    window.world.players = [Player("p1", "Alice", "#ff0000")]
     window.world.icons = [
         Icon(n, t, n % 12, n % 10, owners=["p1", "gone"] if n % 2 else [], hidden=n % 3 == 0)
         for n, t in enumerate(["town", "scout", "dragon", "missing_type", "landmark"] * 4, 1)

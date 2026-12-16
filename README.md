@@ -4,7 +4,7 @@ A desktop app for a game master to build and run a hexmap world for a board game
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
-## Status: stages 1 to 3
+## Status: stages 1 to 4
 
 **Stage 1 – map, view and files**
 
@@ -40,9 +40,18 @@ built in the stages that spec lists.
 - **Custom icons:** *Add type…* picks an image (SVG, PNG, JPG…) and its settings: name, shape group, hidden by default, gives vision, show owners on exports, vision bonus. It is saved to your icons folder. You can also put an image plus a settings file there yourself (copy one from `src/hexmap/data/icons/`), then use *Icons → Reload icons folder*. *Edit type…* changes a type for this world, and optionally for all worlds.
 - A world file keeps a copy of every icon type it uses, image included, so it opens the same on another computer.
 - Placing, moving, editing, deleting and type edits are all undoable.
-- Owners are stored as player ids. Players are added in stage 4, so until then the owner list in the edit dialog is empty.
+- Owners are stored as player ids, so renaming a player never breaks ownership.
 
-Players, vision, memory and exports arrive in stages 4 to 6.
+**Stage 4 – players and vision**
+
+- **Players** box in the sidebar: *Add…*, *Edit…* (or double-click) and *Delete*. Each player has a unique name, a colour, a vision from 0 to 15 (the maximum is in *World settings*), a vision cost for every terrain type (`default, 0.5, 1, 2, 3, 4, 5, 99`), and any number of named variables. Deleting a player warns first and removes their ownership from every icon. All of it is undoable.
+- Make a player an owner in the icon's *Edit…* dialog.
+- **Vision** spreads from every vision-giving icon a player owns, paying each hex's cost to see *past* it, with the icon's own hex free. Impassable hexes (99) are seen but not seen past. Icon vision bonuses add to the range and can go above 15. Scouts also reveal every icon in their range, hidden ones included. Players always see the hexes of icons they own.
+- Vision is recalculated by **Recalculate vision** in the toolbar, when the round counter goes up, when a world is opened, and when an owner, an icon or a player is removed. After other changes the toolbar says *Vision may be out of date*.
+- **Vision view:** pick a player in the toolbar to see only what they see: hexes outside their vision are covered, and only the icons they can see are drawn (visible icons in vision, hidden icons they own or their scouts found). Owner names follow each icon type's *show owners* setting, and a player always sees their own name. *All (GM view)* shows everything.
+- Every worked example from the spec is an automated test (`tests/test_vision.py`).
+
+Map memory and exports arrive in stages 5 and 6.
 
 ## Where the app keeps its files
 

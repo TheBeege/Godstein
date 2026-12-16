@@ -18,6 +18,7 @@ from typing import Callable
 from hexmap import __version__
 from hexmap.model.geometry import Orientation
 from hexmap.model.icons import IconType
+from hexmap.model.players import players_from_list
 from hexmap.model.terrain import CORRUPTED_ID, TerrainType, ensure_corrupted
 from hexmap.model.world import Icon, World, WorldSettings, Wrap, validate_size
 
@@ -68,7 +69,7 @@ def world_to_dict(world: World) -> dict:
             "terrain_rows": rows,
             "icons": [i.to_dict() for i in world.icons],
             "icon_types": [t.to_dict() for t in world.icon_types.values()],
-            "players": world.players,
+            "players": [p.to_dict() for p in world.players],
             "pattern_images": {
                 k: base64.b64encode(v).decode("ascii") for k, v in _used_patterns(world).items()
             },
@@ -132,7 +133,7 @@ def world_from_dict(doc: dict) -> World:
         ]
         world.icons = [Icon.from_dict(i) for i in doc.get("icons", [])]
         world.icon_types = {t.id: t for t in (IconType.from_dict(d) for d in doc.get("icon_types", []))}
-        world.players = list(doc.get("players", []))
+        world.players = players_from_list(doc.get("players", []))
         world.pattern_images = {
             k: base64.b64decode(v) for k, v in (doc.get("pattern_images") or {}).items()
         }

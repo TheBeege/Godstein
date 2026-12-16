@@ -169,7 +169,9 @@ class IconTypeDialog(QDialog):
         self.vision_check.setChecked(t.gives_vision)
         self.owners_check = QCheckBox("Show owners on player exports")
         self.owners_check.setChecked(t.show_owners)
-        for c in (self.hidden_check, self.vision_check, self.owners_check):
+        self.reveals_check = QCheckBox("Reveals hidden icons in its range (like a Scout)")
+        self.reveals_check.setChecked(t.reveals_hidden)
+        for c in (self.hidden_check, self.vision_check, self.owners_check, self.reveals_check):
             form.addRow("", c)
         if self.is_new:
             # New types follow the spec's defaults for their shape until the GM changes them.
@@ -250,4 +252,5 @@ class IconTypeDialog(QDialog):
         t.gives_vision = self.vision_check.isChecked()
         t.show_owners = self.owners_check.isChecked()
         t.vision_bonus = self.bonus_spin.value()
+        t.reveals_hidden = self.reveals_check.isChecked()
         return t

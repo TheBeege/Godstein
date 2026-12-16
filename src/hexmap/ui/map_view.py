@@ -273,13 +273,13 @@ class MapView(QWidget):
         else:
             self._paint_vectors(p)
         p.setRenderHint(QPainter.Antialiasing, True)
+        for overlay in self.overlays:  # vision fog, icons
+            overlay.paint(p, self)
         p.setBrush(Qt.NoBrush)
         self._paint_tool_preview(p)
         for hexpos, colour, width in ((self.selected, QColor("#FFD400"), 3.0),):
             if hexpos and w.in_bounds(*hexpos):
                 self._outline(p, hexpos, QPen(colour, width))
-        for overlay in self.overlays:
-            overlay.paint(p, self)
         p.end()
 
     def _outline(self, p: QPainter, hexpos, pen: QPen) -> None:
