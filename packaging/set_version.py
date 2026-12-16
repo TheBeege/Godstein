@@ -1,6 +1,6 @@
 """Set the app version from a release tag before building.
 
-    python packaging/set_version.py v0.1.1   # -> 0.1.1 in pyproject.toml and hexmap/__init__.py
+    python packaging/set_version.py v0.1.1 [project folder]   # -> 0.1.1 in pyproject.toml and hexmap/__init__.py
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ def version_from_tag(tag: str) -> str:
     return v
 
 
-def set_version(v: str) -> None:
+def set_version(v: str, root: Path = ROOT) -> None:
     for path, pattern, repl in (
-        (ROOT / "pyproject.toml", r'(?m)^version = "[^"]*"', f'version = "{v}"'),
-        (ROOT / "src" / "hexmap" / "__init__.py", r'(?m)^__version__ = "[^"]*"', f'__version__ = "{v}"'),
+        (root / "pyproject.toml", r'(?m)^version = "[^"]*"', f'version = "{v}"'),
+        (root / "src" / "hexmap" / "__init__.py", r'(?m)^__version__ = "[^"]*"', f'__version__ = "{v}"'),
     ):
         text = path.read_text("utf-8")
         new, n = re.subn(pattern, repl, text, count=1)
@@ -33,5 +33,5 @@ def set_version(v: str) -> None:
 
 if __name__ == "__main__":
     v = version_from_tag(sys.argv[1])
-    set_version(v)
+    set_version(v, Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT)
     print(f"Version set to {v}")
