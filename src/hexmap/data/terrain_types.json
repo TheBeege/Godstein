@@ -1,0 +1,15 @@
+{
+  "terrain_types": [
+    {"id": "grassland", "name": "Grassland", "color": "#9CCF6A", "pattern": null, "vision_cost": 1},
+    {"id": "forest", "name": "Forest", "color": "#2F6B33", "pattern": "trees", "vision_cost": 2},
+    {"id": "hills", "name": "Hills", "color": "#C9A66B", "pattern": "arcs", "vision_cost": 2},
+    {"id": "swamp", "name": "Swamp", "color": "#3A8C80", "pattern": "reeds", "vision_cost": 3},
+    {"id": "desert", "name": "Desert", "color": "#EED45E", "pattern": "dots", "vision_cost": 3},
+    {"id": "badlands", "name": "Badlands", "color": "#D9772B", "pattern": "broken_diagonals", "vision_cost": 3},
+    {"id": "tundra", "name": "Tundra", "color": "#EEF0EA", "pattern": "crosses", "vision_cost": 3},
+    {"id": "mountain", "name": "Mountain", "color": "#7A5230", "pattern": "peaks", "vision_cost": 99},
+    {"id": "glacier", "name": "Glacier", "color": "#BFE4F2", "pattern": "cracks", "vision_cost": 99},
+    {"id": "ocean", "name": "Ocean", "color": "#2E6AB0", "pattern": "waves", "vision_cost": 99},
+    {"id": "corrupted", "name": "Corrupted land", "color": "#4A4446", "pattern": "jagged_cracks", "vision_cost": 3, "protected": true}
+  ]
+}
