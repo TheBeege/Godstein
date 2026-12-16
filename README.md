@@ -1,6 +1,6 @@
 # Hexmap world tool
 
-A desktop app for a game master to build and run a hexmap world for the Godstein TRPG.
+A desktop app for a game master to build and run a hexmap world for a Godstein TRPG.
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
