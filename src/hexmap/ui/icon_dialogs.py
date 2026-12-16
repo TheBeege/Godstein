@@ -68,6 +68,15 @@ class IconDialog(QDialog):
             self.bonus_spin.setValue(icon.vision_bonus)
         form.addRow("Vision bonus", bonus_row)
 
+        self.block_combo = QComboBox()
+        self.block_combo.addItem("", None)  # text set by _update_type_bonus
+        self.block_combo.addItem("Yes: non-owners cannot see past it", True)
+        self.block_combo.addItem("No", False)
+        self.block_combo.setCurrentIndex(self.block_combo.findData(icon.blocks_vision))
+        self.type_combo.currentIndexChanged.connect(self._update_block_default)
+        self._update_block_default()
+        form.addRow("Blocks vision", self.block_combo)
+
         self.owner_list = QListWidget()
         self.owner_list.setMaximumHeight(130)
         known = set()
@@ -114,6 +123,10 @@ class IconDialog(QDialog):
         if not self.bonus_override.isChecked():
             self.bonus_spin.setValue(bonus)
 
+    def _update_block_default(self) -> None:
+        t = self.types.get(self.type_combo.currentData())
+        self.block_combo.setItemText(0, f"Type default ({'yes' if t and t.blocks_vision else 'no'})")
+
     def changes(self) -> dict:
         """The fields that differ from the icon, ready for EditIconAction."""
         owners = [
@@ -128,6 +141,7 @@ class IconDialog(QDialog):
             "hidden": self.hidden_check.isChecked(),
             "owners": owners,
             "vision_bonus": self.bonus_spin.value() if self.bonus_override.isChecked() else None,
+            "blocks_vision": self.block_combo.currentData(),
         }
         return {k: v for k, v in new.items() if getattr(self.icon, k) != v}
 
@@ -171,7 +185,9 @@ class IconTypeDialog(QDialog):
         self.owners_check.setChecked(t.show_owners)
         self.reveals_check = QCheckBox("Reveals hidden icons in its range (like a Scout)")
         self.reveals_check.setChecked(t.reveals_hidden)
-        for c in (self.hidden_check, self.vision_check, self.owners_check, self.reveals_check):
+        self.blocks_check = QCheckBox("Blocks vision for players who do not own it")
+        self.blocks_check.setChecked(t.blocks_vision)
+        for c in (self.hidden_check, self.vision_check, self.owners_check, self.reveals_check, self.blocks_check):
             form.addRow("", c)
         if self.is_new:
             # New types follow the spec's defaults for their shape until the GM changes them.
@@ -253,4 +269,5 @@ class IconTypeDialog(QDialog):
         t.show_owners = self.owners_check.isChecked()
         t.vision_bonus = self.bonus_spin.value()
         t.reveals_hidden = self.reveals_check.isChecked()
+        t.blocks_vision = self.blocks_check.isChecked()
         return t

@@ -244,3 +244,37 @@ def test_old_dict_players_still_load():
     ps = players_from_list([{"name": "A", "terrain_costs": {"forest": "2"}}, {"id": "p1", "name": "B"}])
     assert [p.id for p in ps] == ["p1", "p2"] or len({p.id for p in ps}) == 2
     assert ps[0].terrain_costs == {"forest": 2.0}
+
+
+def test_vision_blocking_icon_is_impassable_for_non_owners_only(lib):
+    w = line_world(["grassland"] * 8)
+    a, b = Player("p1", "Alice", vision=5), Player("p2", "Bob", vision=5)
+    w.players = [a, b]
+    w.icons = [
+        Icon(1, "town", 1, 5, owners=["p1", "p2"]),
+        Icon(2, "monster", 3, 5, owners=["p2"], blocks_vision=True),
+    ]
+    calculate_vision(w, lib)
+    assert (3, 5) in w.vision["p1"].hexes  # Alice sees into the monster's hex...
+    assert (4, 5) not in w.vision["p1"].hexes  # ...but not past it (ocean all around: no way round)
+    assert (6, 5) in w.vision["p2"].hexes  # Bob owns the monster and sees past it
+    w.icons[1].blocks_vision = None  # back to the type's setting, which is off
+    calculate_vision(w, lib)
+    assert (6, 5) in w.vision["p1"].hexes
+
+
+def test_blocking_can_be_set_on_the_icon_type_and_vision_goes_around(lib):
+    w = World(10, 10)
+    for c in range(10):
+        for r in range(10):
+            w.set_terrain_at(c, r, "grassland")
+    t = lib["monster"].copy()
+    t.blocks_vision = True
+    w.icon_types["monster"] = t
+    p = Player("p1", "A", vision=3)
+    w.players = [p]
+    w.icons = [Icon(1, "town", 4, 6, owners=["p1"]), Icon(2, "monster", 4, 4, hidden=True)]
+    seen = player_vision(w, p, lib).hexes
+    assert (4, 4) in seen and (4, 3) in seen and (4, 2) not in seen  # like the mountain example
+    w.icons.append(Icon(3, "scout", 4, 4, owners=["p1"]))
+    assert (4, 2) in player_vision(w, p, lib).hexes  # own icon in that hex: vision starts there

@@ -12,7 +12,7 @@ from hexmap.model.world import Icon, World
 
 ICONS = "icons"  # icons changed: redraw them, but the terrain image is still good
 
-EDITABLE_FIELDS = ("type_id", "name", "notes", "hidden", "owners", "vision_bonus")
+EDITABLE_FIELDS = ("type_id", "name", "notes", "hidden", "owners", "vision_bonus", "blocks_vision")
 
 
 def _embed(world: World, icon_type: IconType | None) -> bool:

@@ -79,6 +79,7 @@ class Icon:
     hidden: bool = False
     owners: list[str] = field(default_factory=list)
     vision_bonus: float | None = None
+    blocks_vision: bool | None = None  # None: use the icon type's setting
 
     def to_dict(self) -> dict:
         return asdict(self)

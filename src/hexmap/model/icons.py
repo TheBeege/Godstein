@@ -45,6 +45,7 @@ class IconType:
     show_owners: bool = True
     vision_bonus: float = 0.0
     reveals_hidden: bool = False  # scouts: reveal every icon in range, hidden ones too
+    blocks_vision: bool = False  # non-owners cannot see past the icon's hex
     order: int = 1000
     image_name: str | None = None  # file name of the image, for example "town.svg"
     image_data: bytes | None = field(default=None, repr=False)
@@ -63,6 +64,7 @@ class IconType:
             "show_owners": self.show_owners,
             "vision_bonus": self.vision_bonus,
             "reveals_hidden": self.reveals_hidden,
+            "blocks_vision": self.blocks_vision,
             "order": self.order,
         }
 
@@ -91,6 +93,7 @@ class IconType:
             show_owners=bool(data.get("show_owners", shape in ("square", "hexagon"))),
             vision_bonus=bonus,
             reveals_hidden=bool(data.get("reveals_hidden", False)),
+            blocks_vision=bool(data.get("blocks_vision", False)),
             order=order,
             image_name=image_name if image_name is not None else data.get("image"),
             image_data=image_data,
@@ -249,6 +252,13 @@ def effective_vision_bonus(world, icon, library: dict[str, IconType] | None = No
         return icon.vision_bonus
     t = resolve_type(world, library or {}, icon.type_id)
     return t.vision_bonus if t else 0.0
+
+
+def blocks_vision(world, icon, library: dict[str, IconType] | None = None) -> bool:
+    if icon.blocks_vision is not None:
+        return icon.blocks_vision
+    t = resolve_type(world, library or {}, icon.type_id)
+    return bool(t and t.blocks_vision)
 
 
 def gives_vision(world, icon, library: dict[str, IconType] | None = None) -> bool:

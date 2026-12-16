@@ -9,6 +9,7 @@ Impassable hexes (cost 99 or more) can be seen but not seen past.
 The range of an icon is the player's vision plus the icon's vision bonus.
 Scouts (icon types with reveals_hidden) also reveal every icon in their range,
 hidden ones included. Players always see the hexes of icons they own.
+An icon that blocks vision makes its hex impassable for every player who does not own it.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import heapq
 from dataclasses import dataclass, field
 
 from hexmap.model.hexgrid import neighbours
-from hexmap.model.icons import IconType, effective_vision_bonus, resolve_type
+from hexmap.model.icons import IconType, blocks_vision, effective_vision_bonus, resolve_type
 from hexmap.model.players import IMPASSABLE, Player, terrain_cost
 from hexmap.model.world import World
 
@@ -37,8 +38,11 @@ class PlayerVision:
     round: int = 0
 
 
-def vision_area(world: World, player: Player, start: Hex, vision_range: float) -> set[Hex]:
-    """Every hex visible from `start` with the given range, using the player's terrain costs."""
+def vision_area(
+    world: World, player: Player, start: Hex, vision_range: float, blocked: set[Hex] | frozenset = frozenset()
+) -> set[Hex]:
+    """Every hex visible from `start` with the given range, using the player's terrain costs.
+    `blocked` hexes (vision-blocking icons the player does not own) count as impassable."""
     if vision_range < 0:
         return {start}
     best: dict[Hex, float] = {start: 0.0}
@@ -51,7 +55,7 @@ def vision_area(world: World, player: Player, start: Hex, vision_range: float) -
         if h == start:
             past = 0.0  # the icon's own hex is free
         else:
-            past = terrain_cost(world, player, world.terrain_at(*h))
+            past = IMPASSABLE if h in blocked else terrain_cost(world, player, world.terrain_at(*h))
             if past >= IMPASSABLE:
                 continue  # seen, but nothing can be seen past it
         total = spent + past
@@ -68,6 +72,7 @@ def player_vision(world: World, player: Player, library: dict[str, IconType] | N
     library = library or {}
     out = PlayerVision(round=world.round)
     scout_areas: list[set[Hex]] = []
+    blocked = {(i.col, i.row) for i in world.icons if player.id not in i.owners and blocks_vision(world, i, library)}
     for icon in world.icons:
         if player.id not in icon.owners or not world.in_bounds(icon.col, icon.row):
             continue
@@ -76,7 +81,7 @@ def player_vision(world: World, player: Player, library: dict[str, IconType] | N
         t = resolve_type(world, library, icon.type_id)
         if t is None or not (t.gives_vision or t.reveals_hidden):
             continue
-        area = vision_area(world, player, start, player.vision + effective_vision_bonus(world, icon, library))
+        area = vision_area(world, player, start, player.vision + effective_vision_bonus(world, icon, library), blocked)
         if t.gives_vision:
             out.hexes |= area
         if t.reveals_hidden:

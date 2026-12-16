@@ -107,6 +107,7 @@ Each hex has one terrain type. Each terrain type has a name, a colour, a pattern
 - **Scouts** use the vision and terrain costs of the player who owns them, and reveal every icon in their range, including hidden icons.
 - An icon with several owners gives vision to each owner. When an owner is removed or an icon is deleted, that player's vision is recalculated.
 - Terrain under an icon does not change vision costs.
+- **Vision-blocking icons:** an icon can block vision for players who do not own it (for example a monster guarding a pass). For every player who is not one of its owners, the icon's hex counts as impassable: they can see into it, but not past it, so hexes behind it are only visible by a path around it. Its owners see past it as normal, and a player's own icon in the same hex still gives vision from that hex. A hidden icon blocks too. Each icon type has a "blocks vision for non-owners" setting (off by default), which can be overridden on an individual icon.
 - Vision is recalculated when the GM clicks "Recalculate vision" and when the round advances.
 
 ### Worked examples (use as tests)
@@ -137,7 +138,8 @@ Icon types are defined by image files in an `icons` folder, each with a small se
 - hidden by default (yes/no);
 - gives vision (yes/no);
 - show owners on player exports (yes/no);
-- vision bonus (number, default 0).
+- vision bonus (number, default 0);
+- blocks vision for non-owners (yes/no, default no).
 
 The GM can add custom icons by adding an image and settings file to the folder. When a world uses an icon, the icon's image and settings are stored inside the world file, so the world opens correctly on another computer. If an icon image is missing, show an empty hexagon as a placeholder.
 
