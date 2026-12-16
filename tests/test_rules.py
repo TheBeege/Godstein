@@ -44,5 +44,5 @@ def test_resize_round_warning():
 def test_resize_lists_lost_icon_hexes():
     w = World(20, 20)
     w.icons = [Icon(1, "town", 15, 2), Icon(2, "city", 15, 2), Icon(3, "town", 1, 1)]
-    assert plan_resize(w, 12, 20).lost_icon_hexes == ["16-03"]
+    assert plan_resize(w, 12, 20).lost_icon_hexes == ["1603"]
     assert plan_resize(w, 30, 30).lost_icon_hexes == []

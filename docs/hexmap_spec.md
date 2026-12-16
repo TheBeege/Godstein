@@ -45,7 +45,7 @@ Every change to the world goes through a single action system from stage 1, so t
 
 ### Coordinates
 
-- Each hex has a column and a row number, both starting at 1, displayed like `034-012`.
+- Each hex has a column and a row number, both starting at 1, displayed like `034012` (column 34, row 12; no separator).
 - Both numbers are zero-padded to the number of digits of the largest map dimension (2 or 3 digits), and the padding stays fixed for that map size.
 - Coordinates are only drawn when zoomed in far enough to be readable.
 

@@ -13,7 +13,7 @@ built in the stages that spec lists.
 - Main window with a sidebar, the map area, a round counter and the vision view selector. New worlds start at round 0, the setup round: the first End round exports the initial placements as round 0. Resizing warns from round 1 on, once players have maps.
 - New worlds from 10×10 up to 300×300 hexes (default 100×75, flat side up, all ocean).
 - Zoom with the mouse wheel; pan by dragging with the middle or right mouse button, or with the arrow keys. *View → Fit map to window* (Ctrl+0) recentres.
-- Hex coordinates like `034-012`, drawn once you zoom in far enough to read them.
+- Hex coordinates like `034012` (column 34, row 12), drawn once you zoom in far enough to read them.
 - Point-up / flat-side-up toggle (*Map → Toggle hex orientation*, Ctrl+T).
 - Resizing (*Map → Resize…*) adds or removes columns and rows on the right and bottom only, with the warnings the spec asks for.
 - Wrap-around setting (*Map → Wrap-around*), which offers to add a column or row when the hexes would not line up.

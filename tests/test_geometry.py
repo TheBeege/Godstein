@@ -55,6 +55,6 @@ def test_coordinate_labels():
     assert coord_digits(10, 10) == 2
     assert coord_digits(99, 50) == 2
     assert coord_digits(100, 75) == 3
-    assert format_coord(33, 11, 100, 75) == "034-012"
-    assert format_coord(0, 0, 20, 10) == "01-01"
-    assert format_coord(299, 299, 300, 300) == "300-300"
+    assert format_coord(33, 11, 100, 75) == "034012"
+    assert format_coord(0, 0, 20, 10) == "0101"
+    assert format_coord(299, 299, 300, 300) == "300300"

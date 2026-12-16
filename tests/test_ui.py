@@ -69,7 +69,7 @@ def test_click_selects_hex(window, qtbot):
     pos = QPointF(cx, cy) + view.offset
     qtbot.mouseClick(view, Qt.LeftButton, pos=pos.toPoint())
     assert view.selected == (0, 0)
-    assert window.sel_coord.text() == "001-001"
+    assert window.sel_coord.text() == "001001"
     assert window.sel_terrain.text() == "Ocean"
 
 

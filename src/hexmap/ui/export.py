@@ -148,7 +148,7 @@ class MapExport:
         layer.owner_names_min_px = 8  # exports always name owners when there is any room
         layer.owner_filter = lambda world, icon: owners_shown_to(world, icon, self.viewer, self.library)
         layer.paint(p, _Canvas(w, s, QPointF(-self.map_x0, -self.map_y0), self.map_w, self.map_h))
-        p.setFont(label_font(max(7.0, s * 0.33)))
+        p.setFont(label_font(max(7.0, s * 0.30)))
         for rect, text, colour in self._top_labels:
             draw_halo_text(p, rect, text, colour)
         p.restore()
@@ -181,7 +181,7 @@ class MapExport:
         edge = QPen(QColor(0, 0, 0, 70), 0.8)
         unknown_pen = QPen(QColor(UNKNOWN_OUTLINE_HEX), 0.8)
         unknown_fill = QColor(UNKNOWN_FILL_HEX)
-        p.setFont(label_font(max(7.0, s * 0.36)))
+        p.setFont(label_font(max(7.0, s * 0.32)))
         # owner names go under icons, so those hexes get their coordinate at the top,
         # drawn after the icons so it stays on top
         with_icons = {(i.col, i.row) for i in self.icons}
