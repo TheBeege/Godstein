@@ -1,7 +1,7 @@
 """Build the installable app.
 
     python packaging/build.py exe   # Windows: dist/Hexmap-<version>-windows-x64.exe (one file)
-    python packaging/build.py deb   # Linux:   dist/hexmap_<version>_<arch>.deb
+    python packaging/build.py deb   # Linux:   dist/hexmap_<version>_<arch>_<PC|RaspberryPi-ARM>.deb
 
 Run it from the repository root, in an environment where the app and PyInstaller
 are installed (pip install . pyinstaller). Each build is checked by running the
@@ -104,7 +104,10 @@ def build_deb() -> Path:
         else:
             d.chmod(0o644)
     DIST.mkdir(exist_ok=True)
-    target = DIST / f"{NAME}_{ver}_{arch}.deb"
+    # The architecture stays in the name dpkg expects; the label after it tells people
+    # which file is theirs.
+    label = {"amd64": "PC", "arm64": "RaspberryPi-ARM"}.get(arch, arch)
+    target = DIST / f"{NAME}_{ver}_{arch}_{label}.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "--build", str(root), str(target)], check=True)
     return target
 

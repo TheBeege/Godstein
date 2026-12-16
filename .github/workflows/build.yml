@@ -27,7 +27,7 @@ jobs:
       - run: python packaging/build.py exe
       - uses: actions/upload-artifact@v7
         with:
-          name: hexmap-windows
+          name: hexmap-windows-PC
           path: dist/*.exe
           if-no-files-found: error
 
@@ -37,7 +37,11 @@ jobs:
       matrix:
         # Ubuntu 22.04 (glibc 2.35) so the packages also run on Debian 12 and
         # Raspberry Pi OS 12 "bookworm".
-        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+        include:
+          - runner: ubuntu-22.04
+            artifact: hexmap-linux-PC-amd64
+          - runner: ubuntu-22.04-arm
+            artifact: hexmap-linux-RaspberryPi-ARM-arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +58,7 @@ jobs:
           QT_QPA_PLATFORM=offscreen HEXMAP_CONFIG_DIR="$RUNNER_TEMP/cfg" hexmap --self-test
       - uses: actions/upload-artifact@v7
         with:
-          name: hexmap-linux-${{ runner.arch }}
+          name: ${{ matrix.artifact }}
           path: dist/*.deb
           if-no-files-found: error
 

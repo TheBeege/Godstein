@@ -89,11 +89,13 @@ Download the installer for your computer from the
 - **Windows:** `Hexmap-<version>-windows-x64.exe`. It is the whole app in one file: put it
   anywhere and double-click it. Windows may warn that it is from an unknown publisher
   (the file is not code-signed); choose *More info → Run anyway*.
-- **Linux, Raspberry Pi OS (64-bit), Debian, Ubuntu:** `hexmap_<version>_arm64.deb` for
-  a Raspberry Pi, `hexmap_<version>_amd64.deb` for a normal PC. Install it with
+- **Linux, Raspberry Pi OS (64-bit), Debian, Ubuntu:** there are two
+  files. Use `hexmap_<version>_amd64_PC.deb` on a normal PC (Intel or AMD) and
+  `hexmap_<version>_arm64_RaspberryPi-ARM.deb` on a Raspberry Pi or other ARM computer.
+  Install it with
 
   ```bash
-  sudo apt install ./hexmap_0.1.0_arm64.deb
+  sudo apt install ./hexmap_0.1.0_amd64_PC.deb
   ```
 
   which also installs the libraries Qt needs. Then start *Hexmap* from the menu (under
