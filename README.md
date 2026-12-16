@@ -106,7 +106,9 @@ Download the installer for your computer from the
 Each push to `main` builds the installers (*Actions → build installers*, downloadable
 as artifacts). To publish a version, create a release on GitHub (*Releases → Draft a new
 release*, new tag such as `v0.2.0`, target `main`); the installers are built and attached
-to it within about ten minutes. To build one
+to it within about ten minutes. The version in the file names comes from the tag
+(`v0.2.0` gives `0.2.0`). To rebuild the installers of an existing release, run
+*Actions → build installers → Run workflow* with its tag. To build one
 yourself: `pip install . pyinstaller`, then `python packaging/build.py exe` on Windows
 or `python packaging/build.py deb` on Linux (add `-c packaging/linux-constraints.txt`
 to the pip command there).
