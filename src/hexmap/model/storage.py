@@ -19,6 +19,7 @@ from hexmap import __version__
 from hexmap.model.geometry import Orientation
 from hexmap.model.icons import IconType
 from hexmap.model.memory import memory_from_doc, memory_to_doc
+from hexmap.model.placement import PlacementRule
 from hexmap.model.players import players_from_list
 from hexmap.model.terrain import CORRUPTED_ID, TerrainType, ensure_corrupted
 from hexmap.model.world import Icon, World, WorldSettings, Wrap, validate_size
@@ -33,7 +34,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 _KNOWN_KEYS = {
     "format", "format_version", "app_version", "width", "height", "orientation", "wrap",
     "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players", "pattern_images",
-    "icon_types", "memory", "name",
+    "icon_types", "memory", "name", "placement_rules",
 }
 
 
@@ -73,6 +74,7 @@ def world_to_dict(world: World) -> dict:
             "players": [p.to_dict() for p in world.players],
             "memory": memory_to_doc(world.memory),
             "name": world.name,
+            "placement_rules": [r.to_dict() for r in world.placement_rules],
             "pattern_images": {
                 k: base64.b64encode(v).decode("ascii") for k, v in _used_patterns(world).items()
             },
@@ -139,6 +141,7 @@ def world_from_dict(doc: dict) -> World:
         world.players = players_from_list(doc.get("players", []))
         world.memory = memory_from_doc(doc.get("memory"))
         world.name = str(doc.get("name") or "")  # older files: the app uses the file name
+        world.placement_rules = [PlacementRule.from_dict(r) for r in doc.get("placement_rules") or []]
         world.pattern_images = {
             k: base64.b64decode(v) for k, v in (doc.get("pattern_images") or {}).items()
         }

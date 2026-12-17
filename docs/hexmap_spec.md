@@ -165,6 +165,21 @@ Default icon types:
 | Artifact | hexagon with A | yes | no | yes |
 | Scout | hexagon with S | yes | yes | yes |
 
+### Random placement
+
+Events can change the map on their own, independent of the players' choices: monsters appear, a dragon wakes, demons come out of the underworld. **Icons > Random placement…** (also a button under the icon types) places icons of one type at random on hexes that fit rules:
+
+- **How many:** a set number, or every hex that fits.
+- **Required terrain:** the hex must be one of the ticked terrains (none ticked: any terrain).
+- **Banned terrain:** the hex must not be any of the ticked terrains.
+- **Hex must hold:** the hex must already hold at least one icon of the ticked types.
+- **Distance conditions**, any number of them: "at least N hexes from" or "within N hexes of" icons of the chosen types. A shortcut ticks every settlement (hamlet, village, town, city, metropolis). Distance is counted in steps across the map and honours wrap-around. Icons placed in the same run count too, so "at least 3 hexes from Monster" while placing monsters spreads them out.
+- By default a hex that already holds the type being placed is skipped, so running "demons in every underworld entrance" twice does not double them. Placed icons are visible or hidden as their type says, unless the GM picks otherwise. They have no owner.
+
+The dialog shows how many hexes fit while the GM sets the rules. If fewer hexes fit than the number asked for, as many as fit are placed and the GM is told. One run is one undo step. Rules can be saved by name in the world, to run the same event again in a later round.
+
+Examples: 10 monsters at least 5 hexes from any settlement; a demon in every hex with an underworld entrance.
+
 ### Who sees what
 
 - **GM view:** everything, including all owners of every icon.
