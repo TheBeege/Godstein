@@ -178,3 +178,34 @@ def test_memory_is_saved_and_deleted_with_the_player(game, tmp_path):
     assert w.memory == {}
     game.h.undo()
     assert 0 in w.memory["p1"]
+
+
+def test_undoing_a_rewound_advance_restores_every_later_round(game):
+    import copy
+
+    w = game.w
+    w.icons = [Icon(1, "town", 2, 5, owners=["p1"])]
+    w.players.append(Player("p2", "Bob", vision=1))
+    for col in (8, 14):
+        game.next_round()
+        game.h.push(MoveIconAction(1, col, 5))
+    game.next_round()  # rounds 0, 1 and 2 recorded, now in round 3
+    game.h.push(SetRoundAction(1))
+    before = copy.deepcopy(w.memory)
+    game.h.push(MoveIconAction(1, 18, 5))
+    game.next_round()  # replaces rounds 1 and 2
+    assert sorted(w.memory["p1"]) == [0, 1]
+    game.h.undo()  # the advance
+    assert w.memory == before
+    game.h.redo()
+    assert sorted(w.memory["p1"]) == [0, 1] and (18, 5) in w.memory["p1"][1]
+
+
+def test_new_icons_never_reuse_a_remembered_id(game):
+    from hexmap.model.icons import next_icon_id
+
+    w = game.w
+    w.icons = [Icon(1, "town", 2, 5, owners=["p1"]), Icon(2, "monster", 3, 5)]
+    game.next_round()  # Alice remembers the monster, id 2
+    game.h.push(DeleteIconsAction([2]))
+    assert next_icon_id(w) == 3

@@ -162,10 +162,21 @@ def save_world(world: World, path: str | os.PathLike) -> None:
         with os.fdopen(fd, "wb") as fh:
             with gzip.GzipFile(fileobj=fh, mode="wb", mtime=0) as gz:
                 gz.write(data)
+        os.chmod(tmp, _file_mode(path))  # mkstemp makes owner-only files
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def _file_mode(path: Path) -> int:
+    """Keep an existing file's permissions; give a new file the usual ones."""
+    try:
+        return path.stat().st_mode & 0o777
+    except OSError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
 
 
 def load_world(path: str | os.PathLike) -> World:

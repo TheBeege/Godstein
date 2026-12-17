@@ -102,20 +102,33 @@ class RecordMemoryAction(Action):
         self.entries = {}
         if world.settings.map_memory:
             self.entries = {p.id: round_entries(world, p.id, rnd) for p in world.players}
-        self._old: dict | None = None
+        # Undo keeps only what this step removed, not a copy of all memory, so long
+        # campaigns do not fill the undo history with copies of every round.
+        self._removed: dict[str, dict[int, dict]] = {}
+        self._pids_before: list[str] = []
 
     def apply(self, world: World) -> None:
-        self._old = copy.deepcopy(world.memory)
-        for pid in list(world.memory):
-            for r in [r for r in world.memory[pid] if r >= self.round]:
-                del world.memory[pid][r]
+        self._pids_before = list(world.memory)
+        self._removed = {}
+        for pid, rounds in world.memory.items():
+            gone = {r: rounds.pop(r) for r in [r for r in rounds if r >= self.round]}
+            if gone:
+                self._removed[pid] = gone
         for pid, entries in self.entries.items():
             world.memory.setdefault(pid, {})[self.round] = copy.deepcopy(entries)
         for pid in [pid for pid, rounds in world.memory.items() if not rounds]:
             del world.memory[pid]
 
     def revert(self, world: World) -> None:
-        world.memory = copy.deepcopy(self._old)
+        for pid in self.entries:
+            if pid in world.memory:
+                world.memory[pid].pop(self.round, None)
+        for pid in self._pids_before:
+            world.memory.setdefault(pid, {})
+        for pid, gone in self._removed.items():
+            world.memory.setdefault(pid, {}).update(gone)
+        for pid in [pid for pid, rounds in world.memory.items() if not rounds and pid not in self._pids_before]:
+            del world.memory[pid]
 
 
 def advance_round_action(world: World, new_round: int) -> Action:
