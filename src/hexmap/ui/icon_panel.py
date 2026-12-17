@@ -16,9 +16,11 @@ from hexmap.model.icons import (
     embed_used_types, icon_by_id, icons_at, load_library, merged_types, player_choices, player_info, resolve_type,
     unique_type_id, user_icons_dir, write_icon_type,
 )
+from hexmap.model.placement import choose_hexes, placement_action
 from hexmap.ui.icon_dialogs import IconDialog, IconTypeDialog
 from hexmap.ui.icon_images import IconImages
 from hexmap.ui.icon_layer import IconLayer
+from hexmap.ui.placement_dialog import PlacementDialog
 
 
 class IconController:
@@ -79,6 +81,10 @@ class IconController:
         row.addWidget(add_btn)
         row.addWidget(edit_type_btn)
         pl.addLayout(row)
+        random_btn = QPushButton("Random placement…")
+        random_btn.setToolTip("Place icons at random on hexes that fit rules: monsters, beasts, dragons, demons…")
+        random_btn.clicked.connect(self.random_placement)
+        pl.addWidget(random_btn)
         lay.addWidget(place)
 
         here = QGroupBox("Icons in selected hex")
@@ -122,6 +128,8 @@ class IconController:
         self.hide_action = act("Toggle &hidden", self.toggle_hidden, "Ctrl+H")
         self.delete_action = act("&Delete selected icon", self.delete_icon, QKeySequence.Delete)
         self.stop_action = act("&Stop placing icons (Esc)", lambda: self.layer.set_placing(None, self.view))
+        m.addSeparator()
+        act("&Random placement…", self.random_placement, "Ctrl+Shift+R")
         m.addSeparator()
         act("&Add icon type from image…", self.import_type)
         act("Edit icon &type…", self.edit_type)
@@ -315,6 +323,34 @@ class IconController:
         new_type = types.get(changes["type_id"]) if "type_id" in changes else None
         label = "Change icon type" if list(changes) == ["type_id"] else "Edit icon"
         self.window.do(EditIconAction(icon.id, label, icon_type=new_type, **changes))
+
+    def random_placement(self) -> None:
+        self.layer.set_placing(None, self.view)
+        types = self.types()
+        dlg = PlacementDialog(self.world, types, self.images, self.window.do, self.window)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        self.place_by_rule(dlg.rule(), types)
+
+    def place_by_rule(self, rule, types=None) -> int:
+        """Place icons for a rule as one undo step. Returns how many were placed."""
+        types = types or self.types()
+        icon_type = types.get(rule.type_id)
+        result = choose_hexes(self.world, rule)
+        action = placement_action(self.world, rule, result.hexes, icon_type)
+        name = icon_type.name if icon_type else rule.type_id
+        if action is None:
+            QMessageBox.information(self.window, "Random placement", f"No hex fits the rules, so no {name} was placed.")
+            return 0
+        self.window.do(action)
+        placed = len(result.hexes)
+        if result.short:
+            QMessageBox.information(
+                self.window, "Random placement",
+                f"Only {placed} of {result.requested} × {name} could be placed: no more hexes fit the rules.",
+            )
+        self.window.statusBar().showMessage(f"Placed {placed} × {name} at random. Undo removes them all.", 6000)
+        return placed
 
     def toggle_hidden(self) -> None:
         icon = self._selected_icon()

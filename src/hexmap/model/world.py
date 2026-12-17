@@ -122,6 +122,7 @@ class World:
         self.players: list = []  # hexmap.model.players.Player
         self.memory: dict = {}  # player id -> round -> {hex: (terrain, icon snapshots)}; see model.memory
         self.vision: dict = {}  # player id -> PlayerVision; derived, recalculated, not saved
+        self.placement_rules: list = []  # hexmap.model.placement.PlacementRule: saved random events
         self.pattern_images: dict[str, bytes] = {}  # copies of the pattern files this world uses
         self.extra: dict = {}  # data from newer files that this version does not use
 

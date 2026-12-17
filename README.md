@@ -73,6 +73,7 @@ round, "seen round N" labels in the margin and a legend.
 - **Custom icons:** *Add type…* picks an image (SVG, PNG, JPG…) and its settings: name, shape group, hidden by default, gives vision, show owners on exports, vision bonus. It is saved to your icons folder. You can also put an image plus a settings file there yourself (copy one from `src/hexmap/data/icons/`), then use *Icons → Reload icons folder*. *Edit type…* changes a type for this world, and optionally for all worlds.
 - A world file keeps a copy of every icon type it uses, image included, so it opens the same on another computer.
 - Placing, moving, editing, deleting and type edits are all undoable.
+- **Random placement** (*Random placement…* under the icon types, or *Icons → Random placement…*, Ctrl+Shift+R) places icons at random for events that change the map on their own. Pick the icon type and a number (or *every hex that fits*), then the rules: required terrain, banned terrain, icons the hex must already hold, and distance conditions such as "at least 5 hexes from" settlements or "within 3 hexes of" a city. The dialog shows how many hexes fit. One run is one undo step, and rules can be saved in the world to run again in a later round. For example: 10 monsters at least 5 hexes from any settlement, or a demon in every underworld entrance.
 - Owners are stored as player ids, so renaming a player never breaks ownership.
 
 **Stage 4 – players and vision**
