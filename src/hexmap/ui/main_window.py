@@ -25,8 +25,10 @@ from hexmap.model.storage import FILE_EXTENSION, WorldFileError, load_world, sav
 from hexmap.model.world import World, Wrap
 from hexmap.ui.dialogs import NewWorldDialog, ResizeDialog, WorldSettingsDialog
 from hexmap.model.memory import advance_round_action
+from hexmap.model.notes import NOTES, note_at
 from hexmap.model.exports import world_folder_name
 from hexmap.ui.export_actions import ExportController
+from hexmap.ui.hex_notes import NotesController
 from hexmap.ui.icon_panel import IconController
 from hexmap.ui.player_panel import PlayerController
 from hexmap.ui.round_history import RoundHistoryController
@@ -50,6 +52,7 @@ class MainWindow(QMainWindow):
         self.players = PlayerController(self)
         self.exports = ExportController(self)
         self.rounds = RoundHistoryController(self)
+        self.notes = NotesController(self)
         self._build_sidebar()
         self._build_toolbar()
         self._build_menus()
@@ -125,6 +128,7 @@ class MainWindow(QMainWindow):
         self.sel_terrain = QLabel("–")
         form.addRow("Hex", self.sel_coord)
         form.addRow("Terrain", self.sel_terrain)
+        form.addRow("Note", self.notes.sidebar_row())
         lay.addWidget(info)
         lay.addWidget(self.icons.panel)
 
@@ -225,6 +229,8 @@ class MainWindow(QMainWindow):
             self.wrap_group.addAction(a)
             wrap_menu.addAction(a)
             self.wrap_actions[w] = a
+        m.addSeparator()
+        self.notes.install_menu(m)
         m.addSeparator()
         self._act(m, "World &settings…", self.edit_settings)
 
@@ -442,15 +448,22 @@ class MainWindow(QMainWindow):
             if not self._confirm_wrap_fix(plan.add_cols, plan.add_rows):
                 return
             steps.append(ResizeAction(*plan.fixed_size))
-        if plan.lost_icon_hexes and not self._confirm_lost_icons(plan.lost_icon_hexes):
+        if not self._confirm_lost(plan):
             return
         self.do(main if len(steps) == 1 else CompoundAction(label, steps))
 
-    def _confirm_lost_icons(self, hexes: list[str]) -> bool:
-        shown = ", ".join(hexes[:40]) + (" …" if len(hexes) > 40 else "")
+    def _confirm_lost(self, plan: rules.ChangePlan) -> bool:
+        """Warn before shrinking the map deletes icons or hex notes."""
+        parts = []
+        for what, hexes in (("icons", plan.lost_icon_hexes), ("hex notes", plan.lost_note_hexes)):
+            if hexes:
+                shown = ", ".join(hexes[:40]) + (" …" if len(hexes) > 40 else "")
+                parts.append(f"Shrinking the map deletes the {what} in these hexes:\n\n{shown}")
+        if not parts:
+            return True
+        title = "Icons will be deleted" if plan.lost_icon_hexes else "Hex notes will be deleted"
         return QMessageBox.warning(
-            self, "Icons will be deleted",
-            f"Shrinking the map deletes the icons in these hexes:\n\n{shown}\n\nContinue?",
+            self, title, "\n\n".join(parts) + "\n\nContinue?",
             QMessageBox.Yes | QMessageBox.Cancel,
         ) == QMessageBox.Yes
 
@@ -473,7 +486,7 @@ class MainWindow(QMainWindow):
             return  # cannot happen: an odd size is at most 299, so +1 still fits
         if plan.needs_fix and not self._confirm_wrap_fix(plan.add_cols, plan.add_rows):
             return  # keep the previous size
-        if plan.lost_icon_hexes and not self._confirm_lost_icons(plan.lost_icon_hexes):
+        if not self._confirm_lost(plan):
             return
         # The wrap fix replaces the requested size, so one resize step covers both.
         self.do(ResizeAction(*plan.fixed_size))
@@ -525,6 +538,8 @@ class MainWindow(QMainWindow):
         self.players.on_action(action)
         if MAP in affects:
             self.map_view.invalidate(action.changed_hexes)
+        if NOTES in affects:
+            self.map_view.update()
         self._refresh_all(terrain_types_changed=action.changed_hexes is None)
 
     def _refresh_all(self, terrain_types_changed: bool = True) -> None:
@@ -540,6 +555,7 @@ class MainWindow(QMainWindow):
         self.icons.refresh()
         self.players.refresh()
         self.rounds.refresh()
+        self.notes.refresh()  # after players: the vision view may have gone back to the GM view
 
     def _refresh_terrain_lists(self) -> None:
         w = self.world
@@ -592,12 +608,14 @@ class MainWindow(QMainWindow):
         else:
             self.sel_coord.setText("–")
             self.sel_terrain.setText("–")
+        self.notes.refresh()
 
     def _on_hover(self, hexpos) -> None:
         w = self.world
         if hexpos:
             t = w.terrain_type_at(*hexpos)
             what = self.players.hover_text(hexpos)  # in a player's view: what they know
-            self.hover_label.setText(f"{format_coord(*hexpos, w.width, w.height)}  {what or t.name}")
+            note = "  · GM note" if self.players.viewer is None and note_at(w, hexpos) else ""
+            self.hover_label.setText(f"{format_coord(*hexpos, w.width, w.height)}  {what or t.name}{note}")
         else:
             self.hover_label.setText("")

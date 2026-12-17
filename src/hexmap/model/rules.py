@@ -40,6 +40,7 @@ class ChangePlan:
     wrap: Wrap
     round_warning: bool = False
     lost_icon_hexes: list[str] = field(default_factory=list)
+    lost_note_hexes: list[str] = field(default_factory=list)  # hexes whose GM note would be deleted
     add_cols: int = 0
     add_rows: int = 0
     possible: bool = True
@@ -62,6 +63,7 @@ def _plan(world: World, width: int, height: int, orientation: Orientation, wrap:
     plan.lost_icon_hexes = sorted(
         {format_coord(i.col, i.row, world.width, world.height) for i in lost}
     )
+    plan.lost_note_hexes = sorted(format_coord(c, r, world.width, world.height) for c, r in world.notes_outside(fw, fh))
     return plan
 
 

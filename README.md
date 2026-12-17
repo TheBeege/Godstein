@@ -112,6 +112,16 @@ round, "seen round N" labels in the margin and a legend.
 
 - **Random placement runs** are listed with their round and how many of their icons are still on the map. *Take back this run…* removes those icons, even rounds later or after reopening the world, as one undo step. (Right after a run, Ctrl+Z still takes it back too.)
 
+**GM hex notes**
+
+- Any hex can carry a free-text note that only the GM sees: what a demon wants, what happened there, what to remember next round. Select a hex and press *Add note…* in the *Selected hex* box, use *Map → Hex note…* (Ctrl+Shift+N), or double-click a hex that has no icon. Leave the text empty or press *Delete note* to remove it.
+- In the GM view a small yellow note marker sits at the top of the hex, hovering over it shows the whole note, and the *Selected hex* box shows it too.
+- Notes are never shown to players: not in a player's vision view (the sidebar says *Hidden in a player's vision view* and editing is off there), not in their memory, and not on any exported map, the world map included.
+- Notes are saved in the world file and are undoable. Each round's snapshot keeps the notes as they were, so *Round history* counts note changes per round, lists them under *GM hex notes changed* (highlighted in purple), and going back to the end of a round brings back that round's notes.
+- Shrinking the map warns about notes in the hexes it removes.
+
+![A GM note on the selected hex, shown in the sidebar, with note markers on the map](docs/screenshots/hex-notes.png)
+
 ## Where the app keeps its files
 
 - Defaults for new worlds: `defaults.json`

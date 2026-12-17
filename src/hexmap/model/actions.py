@@ -51,16 +51,16 @@ class ResizeAction(Action):
 
     def __init__(self, width: int, height: int) -> None:
         self.width, self.height = width, height
-        self._old: tuple[int, int, list[str], list[Icon]] | None = None
+        self._old: tuple | None = None
 
     def apply(self, world: World) -> None:
-        self._old = (world.width, world.height, list(world.grid), list(world.icons))
+        self._old = (world.width, world.height, list(world.grid), list(world.icons), dict(world.hex_notes))
         world.resize(self.width, self.height)
 
     def revert(self, world: World) -> None:
         assert self._old is not None
-        world.width, world.height, grid, icons = self._old
-        world.grid, world.icons = list(grid), list(icons)
+        world.width, world.height, grid, icons, notes = self._old
+        world.grid, world.icons, world.hex_notes = list(grid), list(icons), dict(notes)
 
 
 class SetOrientationAction(Action):

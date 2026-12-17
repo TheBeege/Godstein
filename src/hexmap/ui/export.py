@@ -4,6 +4,8 @@ A page has a header with the player's name and the round, the map cropped to wha
 the player sees or remembers (the whole map for the world export) with hex
 coordinates, "seen round N" labels in the left margin next to each remembered
 area, and a legend of terrain, icons and players on the right.
+
+GM hex notes (world.hex_notes) are never drawn on any export, the world map included.
 """
 
 from __future__ import annotations
