@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtCore import QRectF
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPolygonF
 
 from hexmap.model.geometry import Orientation, hex_corners
 from hexmap.model.patterns import pattern_bytes
@@ -40,24 +40,27 @@ def label_font(pixel_size: float) -> QFont:
     return f
 
 
+# Where the halo copies of a label are drawn, as fractions of the font's pixel size.
+_HALO_OFFSETS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+_HALO_WIDTH = 0.11
+
+
 def draw_halo_text(p: QPainter, rect: QRectF, text: str, colour: QColor) -> None:
     """Draw *text* centred in *rect* with a thin halo in the opposite shade, so each
-    digit stands out on any terrain, pattern or hatching."""
-    font = p.font()
-    fm = QFontMetricsF(font)
-    x = rect.center().x() - fm.horizontalAdvance(text) / 2
-    y = rect.center().y() + (fm.ascent() - fm.descent()) / 2
-    path = QPainterPath()
-    path.addText(x, y, font, text)
+    digit stands out on any terrain, pattern or hatching.
+
+    The halo is the text drawn eight times, nudged a little in each direction, under
+    the text itself. That uses Qt's glyph cache, so it is many times faster than
+    stroking an outline path, and PDFs keep real text instead of a path per label."""
     lum = 0.299 * colour.red() + 0.587 * colour.green() + 0.114 * colour.blue()
     halo = QColor(255, 255, 255, 215) if lum < 128 else QColor(0, 0, 0, 170)
+    d = max(0.5, p.font().pixelSize() * _HALO_WIDTH)
     p.save()
-    p.setBrush(Qt.NoBrush)
-    p.setPen(QPen(halo, max(1.0, font.pixelSize() * 0.22), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-    p.drawPath(path)
-    p.setPen(Qt.NoPen)
-    p.setBrush(colour)
-    p.drawPath(path)
+    p.setPen(halo)
+    for dx, dy in _HALO_OFFSETS:
+        p.drawText(rect.translated(dx * d, dy * d), Qt.AlignCenter, text)
+    p.setPen(colour)
+    p.drawText(rect, Qt.AlignCenter, text)
     p.restore()
 
 

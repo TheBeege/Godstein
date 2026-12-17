@@ -180,3 +180,13 @@ def test_first_end_round_exports_round_0_setup_maps(window, tmp_path, monkeypatc
     paths = window.exports.end_round()
     assert sorted(p.name for p in paths) == ["Eldoria_0_Alice.png", "Eldoria_0_world.png"]
     assert w.round == 1 and 0 in w.memory["p1"]
+
+
+def test_big_maps_are_rasterised_at_layout_size(qapp):
+    from hexmap.ui.export import MAX_RASTER_PIXELS
+
+    small = MapExport(World(30, 20), None, {}, None)
+    big = MapExport(World(300, 300), None, {}, None)
+    assert small.raster_scale() == RASTER_SCALE
+    assert big.width * big.height * RASTER_SCALE**2 > MAX_RASTER_PIXELS
+    assert big.raster_scale() == 1

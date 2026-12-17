@@ -28,6 +28,9 @@ from hexmap.ui.render import TerrainPainter, draw_halo_text, hex_polygon, label_
 
 PDF_DPI = 150
 RASTER_SCALE = 2  # PNG/JPEG are drawn at twice the layout size so small text stays crisp
+# ...unless that image would be bigger than this; then they are drawn at the layout size.
+# 64 megapixels is about 256 MB of memory while drawing.
+MAX_RASTER_PIXELS = 64_000_000
 INK = QColor(30, 30, 30)
 
 
@@ -294,7 +297,16 @@ class MapExport:
             y += row
 
     # ---- files -------------------------------------------------------------------------------
-    def to_image(self, scale: int = RASTER_SCALE) -> QImage:
+    def raster_scale(self) -> int:
+        """Twice the layout size for crisp text, or the layout size for maps so big that
+        doubling would make an image too large to draw quickly or keep in memory."""
+        if self.width * self.height * RASTER_SCALE**2 <= MAX_RASTER_PIXELS:
+            return RASTER_SCALE
+        return 1
+
+    def to_image(self, scale: int | None = None) -> QImage:
+        if scale is None:
+            scale = self.raster_scale()
         img = QImage(self.width * scale, self.height * scale, QImage.Format_RGB32)
         img.setDotsPerMeterX(round(PDF_DPI * scale / 0.0254))
         img.setDotsPerMeterY(round(PDF_DPI * scale / 0.0254))
