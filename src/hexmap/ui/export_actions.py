@@ -52,9 +52,25 @@ class ExportController:
         tb.addWidget(self.end_round_btn)
 
     # ---- folders -----------------------------------------------------------------------
+    def _saved_folder(self) -> Path | None:
+        """The world's export folder, if it can be used on this computer. A world
+        opened on another computer carries a path that may not exist there."""
+        folder = self.world.settings.export_folder
+        if not folder:
+            return None
+        path = Path(folder)
+        if not path.is_absolute():
+            return None
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return None
+        return path
+
     def _default_folder(self) -> str:
-        if self.world.settings.export_folder:
-            return self.world.settings.export_folder
+        saved = self._saved_folder()
+        if saved is not None:
+            return str(saved)
         if self.window.path:
             return str(Path(self.window.path).parent / "exports")
         return str(Path.home())
@@ -63,8 +79,11 @@ class ExportController:
         folder = QFileDialog.getExistingDirectory(self.window, "Export maps to folder", self._default_folder())
         if not folder:
             return None
-        # remembered with the world; not an undoable edit
-        self.world.settings.export_folder = folder
+        # remembered with the world; not an undoable edit, but the world needs saving
+        if folder != self.world.settings.export_folder:
+            self.world.settings.export_folder = folder
+            self.window.history.mark_dirty()
+            self.window._refresh_title()
         return Path(folder)
 
     # ---- commands ----------------------------------------------------------------------
@@ -97,7 +116,9 @@ class ExportController:
 
     def export_all_maps(self, ask_folder: bool = False, quiet: bool = False) -> list[Path]:
         w = self.world
-        folder = Path(w.settings.export_folder) if w.settings.export_folder and not ask_folder else self._ask_folder()
+        folder = None if ask_folder else self._saved_folder()
+        if folder is None:
+            folder = self._ask_folder()
         if folder is None:
             return []
         fmt = w.settings.export_format if w.settings.export_format in FORMATS else FORMATS[0]
@@ -121,7 +142,7 @@ class ExportController:
             f"and then advances to round {w.round + 1}.",
         ) != QMessageBox.Yes:
             return []
-        if not w.settings.export_folder and self._ask_folder() is None:
+        if self._saved_folder() is None and self._ask_folder() is None:
             return []
         win = self.window
         ending = w.round
@@ -130,6 +151,15 @@ class ExportController:
         win.do(record)  # 2. save the round's memory
         win.autosave_if_due(force=True)  # 3. autosave
         paths = self.export_all_maps(quiet=True)  # 4. export, numbered with the round that is ending
+        if not paths and QMessageBox.question(
+            self.window, "End round",
+            f"The maps for round {ending} were not exported.\n\n"
+            f"Advance to round {ending + 1} anyway?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        ) != QMessageBox.Yes:
+            win.history.undo()  # take back the recorded memory: the round stays as it was
+            win.players.recalculate()
+            return []
         # 5. advance the round last. Saving the memory and advancing undo as one step.
         advance = SetRoundAction(ending + 1)
         advance.apply(w)

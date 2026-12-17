@@ -129,7 +129,9 @@ def test_restore_after_crash(window, monkeypatch):
     w = World(15, 15)
     w.round = 9
     autosave.write_backup(w, "x", keep=5)
-    autosave.mark_running()  # the "previous run" never exited cleanly
+    # a previous run that never exited cleanly and whose process is gone
+    (autosave.autosave_dir() / "running-424242.json").write_text('{"pid": 424242}', "utf-8")
+    monkeypatch.setattr(autosave, "_pid_alive", lambda pid: pid != 424242)
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
     assert window.offer_restore()
     assert window.world.round == 9 and window.isWindowModified()
