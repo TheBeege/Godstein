@@ -1,7 +1,9 @@
 name: build installers
 
-# Builds the Windows .exe and the Linux .deb packages (amd64 and arm64, for
-# Raspberry Pi OS 64-bit). Every build is checked with `--self-test`.
+# Builds the Windows .exe, the Linux .deb packages and the portable Linux
+# programs (amd64 and arm64, for Raspberry Pi OS 64-bit). The .exe and the
+# portable Linux programs are one file each that runs without installing
+# anything. Every build is checked with `--self-test`.
 # Publishing a release on GitHub (Releases → Draft a new release) builds them
 # and attaches them to that release; the version in the file names comes from
 # the release tag (v0.1.1 -> 0.1.1). Pushes to main keep them as artifacts.
@@ -81,18 +83,28 @@ jobs:
       - name: Version from the release tag
         if: env.RELEASE_TAG != ''
         run: python _release_tools/packaging/set_version.py "${{ env.RELEASE_TAG }}" .
-      - name: Qt libraries for the self-test
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
+      # PyInstaller copies the libraries it finds here into the portable program,
+      # so the xcb libraries Qt needs (often missing on desktops) must be installed.
+      - name: Qt libraries for the self-test and the portable program
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
+          libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0
+          libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1
+          libwayland-client0 libwayland-cursor0 libwayland-egl1
       - run: pip install -c packaging/linux-constraints.txt . pyinstaller
       - run: python packaging/build.py deb
       - name: Install the package and run it
         run: |
           sudo apt-get install -y ./dist/*.deb
           QT_QPA_PLATFORM=offscreen HEXMAP_CONFIG_DIR="$RUNNER_TEMP/cfg" hexmap --self-test
+      - run: python packaging/build.py portable
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/Hexmap-*-linux-*
           if-no-files-found: error
 
   attach:
@@ -104,12 +116,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Attach the installers to the release
+      - name: Attach the installers and portable programs to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # replace any installers already there (e.g. from an earlier build of this release)
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
-            grep -E '\.(exe|deb)$' |
+            grep -E '\.(exe|deb)$|^Hexmap-.*-linux-' |
             while read -r old; do gh release delete-asset "$RELEASE_TAG" "$old" --yes --repo "$GITHUB_REPOSITORY"; done
           gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
