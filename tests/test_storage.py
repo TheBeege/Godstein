@@ -1,3 +1,5 @@
+import os
+import sys
 import gzip
 import json
 
@@ -129,3 +131,17 @@ def test_failed_save_leaves_old_file(tmp_path, monkeypatch):
         save_world(World(10, 10), path)
     assert path.read_bytes() == before
     assert [p.name for p in tmp_path.iterdir()] == ["w.hexworld"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file permissions")
+def test_saved_worlds_keep_normal_permissions(tmp_path):
+    path = tmp_path / "w.hexworld"
+    old = os.umask(0o022)
+    try:
+        save_world(World(10, 10), path)
+        assert path.stat().st_mode & 0o777 == 0o644
+        os.chmod(path, 0o664)
+        save_world(World(10, 10), path)  # saving again keeps the file's permissions
+        assert path.stat().st_mode & 0o777 == 0o664
+    finally:
+        os.umask(old)

@@ -62,10 +62,13 @@ jobs:
         # Ubuntu 22.04 (glibc 2.35) so the packages also run on Debian 12 and
         # Raspberry Pi OS 12 "bookworm".
         include:
+          # Only the Raspberry Pi build pins PySide6 (see packaging/linux-constraints.txt).
           - runner: ubuntu-22.04
             artifact: hexmap-linux-PC-amd64
+            pip_constraints: ""
           - runner: ubuntu-22.04-arm
             artifact: hexmap-linux-RaspberryPi-ARM-arm64
+            pip_constraints: "-c packaging/linux-constraints.txt"
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -92,7 +95,7 @@ jobs:
           libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0
           libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1
           libwayland-client0 libwayland-cursor0 libwayland-egl1
-      - run: pip install -c packaging/linux-constraints.txt . pyinstaller
+      - run: pip install ${{ matrix.pip_constraints }} . pyinstaller
       - run: python packaging/build.py deb
       - name: Install the package and run it
         run: |

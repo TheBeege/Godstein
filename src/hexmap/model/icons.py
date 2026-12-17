@@ -244,7 +244,18 @@ def icons_by_hex(world) -> dict[tuple[int, int], list]:
 
 
 def next_icon_id(world) -> int:
-    return max((i.id for i in world.icons), default=0) + 1
+    """An id no placed icon has and no player remembers, so a new icon is never
+    mistaken for a deleted one in map memory."""
+    used = max((i.id for i in world.icons), default=0)
+    for rounds in getattr(world, "memory", {}).values():
+        for hexes in rounds.values():
+            for _terrain, snaps in hexes.values():
+                for snap in snaps:
+                    try:
+                        used = max(used, int(snap.get("id", 0)))
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+    return used + 1
 
 
 def effective_vision_bonus(world, icon, library: dict[str, IconType] | None = None) -> float:

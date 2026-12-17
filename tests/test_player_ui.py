@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("pytestqt")
 
-from PySide6.QtWidgets import QDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from hexmap.model.players import EditPlayerAction, Player  # noqa: E402
 from hexmap.model.world import Icon, World  # noqa: E402
