@@ -29,6 +29,7 @@ from hexmap.model.exports import world_folder_name
 from hexmap.ui.export_actions import ExportController
 from hexmap.ui.icon_panel import IconController
 from hexmap.ui.player_panel import PlayerController
+from hexmap.ui.round_history import RoundHistoryController
 from hexmap.ui.map_view import MAX_RADIUS, MapView, Tool
 from hexmap.ui.terrain_dialog import TerrainTypesDialog, swatch
 
@@ -48,6 +49,7 @@ class MainWindow(QMainWindow):
         self.icons = IconController(self)
         self.players = PlayerController(self)
         self.exports = ExportController(self)
+        self.rounds = RoundHistoryController(self)
         self._build_sidebar()
         self._build_toolbar()
         self._build_menus()
@@ -172,6 +174,7 @@ class MainWindow(QMainWindow):
         self.players.build_toolbar(tb)
         tb.addSeparator()
         self.exports.build_toolbar(tb)
+        self.rounds.build_toolbar(tb)
         self.addToolBar(Qt.TopToolBarArea, tb)
 
     def _act(self, menu, text, slot, shortcut=None) -> QAction:
@@ -229,6 +232,7 @@ class MainWindow(QMainWindow):
         self._act(v, "Zoom &in", lambda: self.map_view.zoom_by(1.25), QKeySequence.ZoomIn)
         self._act(v, "Zoom &out", lambda: self.map_view.zoom_by(0.8), QKeySequence.ZoomOut)
         self._act(v, "&Fit map to window", self.map_view.fit, "Ctrl+0")
+        self.rounds.install_menu(v)
 
     # ---- world lifecycle -----------------------------------------------------
     def _new_world_from_defaults(self) -> World:
@@ -244,6 +248,7 @@ class MainWindow(QMainWindow):
         self._autosave_changes = self.history.changes
         self._autosave_time = time.monotonic()
         self._refresh_all()
+        self.rounds.set_world()
 
     def _maybe_save(self) -> bool:
         """Ask about unsaved changes. Returns False if the GM cancels."""
@@ -534,6 +539,7 @@ class MainWindow(QMainWindow):
         self._refresh_title()
         self.icons.refresh()
         self.players.refresh()
+        self.rounds.refresh()
 
     def _refresh_terrain_lists(self) -> None:
         w = self.world

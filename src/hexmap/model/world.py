@@ -123,6 +123,8 @@ class World:
         self.memory: dict = {}  # player id -> round -> {hex: (terrain, icon snapshots)}; see model.memory
         self.vision: dict = {}  # player id -> PlayerVision; derived, recalculated, not saved
         self.placement_rules: list = []  # hexmap.model.placement.PlacementRule: saved random events
+        self.snapshots: dict = {}  # round -> hexmap.model.rounds.MapSnapshot: the map as that round ended
+        self.placement_runs: list = []  # hexmap.model.rounds.PlacementRun: every random placement run
         self.pattern_images: dict[str, bytes] = {}  # copies of the pattern files this world uses
         self.extra: dict = {}  # data from newer files that this version does not use
 

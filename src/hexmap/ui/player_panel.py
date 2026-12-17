@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from hexmap.model.geometry import hex_center, map_bounds, visible_range
+from hexmap.model.rounds import RewindAction
 from hexmap.model.icon_actions import DeleteIconsAction, EditIconAction, RemovePlayerOwnershipAction
 from hexmap.model.players import (
     AddPlayerAction, DeletePlayerAction, EditPlayerAction, Player, icons_owned_by_count, next_colour,
@@ -31,7 +32,7 @@ UNKNOWN_OUTLINE = QColor(UNKNOWN_OUTLINE_HEX)
 FOG_CACHE_MAX_PX = 4096
 HATCH = QColor(70, 70, 70, 190)
 # Actions after which the players who lost an owner or an icon get their vision recalculated.
-_RECALC_AFTER = (DeleteIconsAction, RemovePlayerOwnershipAction, DeletePlayerAction)
+_RECALC_AFTER = (DeleteIconsAction, RemovePlayerOwnershipAction, DeletePlayerAction, RewindAction)
 
 
 def _swatch(colour: str, size: int = 14) -> QPixmap:

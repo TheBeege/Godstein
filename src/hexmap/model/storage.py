@@ -8,10 +8,12 @@ are refused with a clear message instead of being half-read.
 from __future__ import annotations
 
 import base64
+import binascii
 import gzip
 import json
 import os
 import tempfile
+import zlib
 from pathlib import Path
 from typing import Callable
 
@@ -21,6 +23,7 @@ from hexmap.model.icons import IconType
 from hexmap.model.memory import memory_from_doc, memory_to_doc
 from hexmap.model.placement import PlacementRule
 from hexmap.model.players import players_from_list
+from hexmap.model.rounds import PlacementRun, snapshots_from_doc, snapshots_to_doc
 from hexmap.model.terrain import CORRUPTED_ID, TerrainType, ensure_corrupted
 from hexmap.model.world import Icon, World, WorldSettings, Wrap, validate_size
 
@@ -34,7 +37,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 _KNOWN_KEYS = {
     "format", "format_version", "app_version", "width", "height", "orientation", "wrap",
     "round", "settings", "terrain_types", "terrain_palette", "terrain_rows", "icons", "players", "pattern_images",
-    "icon_types", "memory", "name", "placement_rules",
+    "icon_types", "memory", "name", "placement_rules", "round_snapshots", "placement_runs",
 }
 
 
@@ -75,6 +78,8 @@ def world_to_dict(world: World) -> dict:
             "memory": memory_to_doc(world.memory),
             "name": world.name,
             "placement_rules": [r.to_dict() for r in world.placement_rules],
+            "round_snapshots": snapshots_to_doc(world),
+            "placement_runs": [r.to_dict() for r in world.placement_runs],
             "pattern_images": {
                 k: base64.b64encode(v).decode("ascii") for k, v in _used_patterns(world).items()
             },
@@ -142,13 +147,15 @@ def world_from_dict(doc: dict) -> World:
         world.memory = memory_from_doc(doc.get("memory"))
         world.name = str(doc.get("name") or "")  # older files: the app uses the file name
         world.placement_rules = [PlacementRule.from_dict(r) for r in doc.get("placement_rules") or []]
+        world.snapshots = snapshots_from_doc(doc.get("round_snapshots"))
+        world.placement_runs = [PlacementRun.from_dict(r) for r in doc.get("placement_runs") or []]
         world.pattern_images = {
             k: base64.b64decode(v) for k, v in (doc.get("pattern_images") or {}).items()
         }
         world.extra = {k: v for k, v in doc.items() if k not in _KNOWN_KEYS}
     except WorldFileError:
         raise
-    except (KeyError, TypeError, ValueError, IndexError, AttributeError) as exc:
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError, zlib.error, binascii.Error) as exc:
         raise WorldFileError(f"The world file is damaged: {exc}") from exc
     return world
 
