@@ -4,6 +4,35 @@ A desktop app for a game master to build and run a hexmap world for a Godstein T
 The full specification is in [docs/hexmap_spec.md](docs/hexmap_spec.md). It is being
 built in the stages that spec lists.
 
+## Screenshots
+
+The world below is a made-up demo (a 48×34 map called Eldoria with three players),
+built only for these pictures.
+
+**GM view of the whole world:** terrain painted with the palette, and icons for cities,
+villages, a dragon, sacred sites and so on.
+
+![The main window in the GM view, showing the whole world map](docs/screenshots/gm-world-view.png)
+
+**Zoomed in:** hex coordinates, terrain patterns, and owner names under each icon in the
+player's colour. Hidden icons are drawn in purple.
+
+![The GM view zoomed in, with hex coordinates and icon owners](docs/screenshots/gm-zoomed-in.png)
+
+**One player's vision view in round 2:** only what Alice sees now. Hatched hexes are
+ones she saw in an earlier round and remembers; white hexes she has never seen.
+
+![Alice's vision view, with remembered hexes hatched and unseen hexes white](docs/screenshots/player-vision-view.png)
+
+**Exported player map:** what *End round* or *Export map…* writes for a player, with the
+round, "seen round N" labels in the margin and a legend.
+
+![Alice's exported round 2 map with legend](docs/screenshots/player-map-export.png)
+
+**Player settings:** colour, vision range, per-terrain vision costs and custom variables.
+
+<img src="docs/screenshots/player-dialog.png" alt="The player edit dialog" width="260">
+
 ## Status: all six stages
 
 **Stage 1 – map, view and files**
