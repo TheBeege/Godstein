@@ -112,13 +112,21 @@ all inside `%APPDATA%\Hexmap` on Windows and `~/.config/hexmap` on Linux.
 
 ## Installing
 
-Download the installer for your computer from the
+Download the file for your computer from the
 [Releases page](https://github.com/ThePhobomancer/Godstein/releases). No Python needed.
 
 - **Windows:** `Hexmap-<version>-windows-x64.exe`. It is the whole app in one file: put it
   anywhere and double-click it. Windows may warn that it is from an unknown publisher
   (the file is not code-signed); choose *More info → Run anyway*.
-- **Linux, Raspberry Pi OS (64-bit), Debian, Ubuntu:** there are two
+- **Linux, portable (no install):** `Hexmap-<version>-linux-amd64-PC` for a normal PC
+  (Intel or AMD) or `Hexmap-<version>-linux-arm64-RaspberryPi-ARM` for a Raspberry Pi
+  (64-bit Raspberry Pi OS) or other ARM computer. It is the whole app in one file and
+  needs no admin rights. Put it anywhere, make it runnable once (right-click →
+  *Properties → Permissions → Allow executing file as program*, or
+  `chmod +x Hexmap-*-linux-*`), then double-click it or run it from a terminal. It
+  takes a few seconds to start, since it unpacks itself each time. It does not add a
+  menu entry or open `.hexworld` files on double-click; use the `.deb` below for that.
+- **Linux, installed (Raspberry Pi OS 64-bit, Debian, Ubuntu):** there are two
   files. Use `hexmap_<version>_amd64_PC.deb` on a normal PC (Intel or AMD) and
   `hexmap_<version>_arm64_RaspberryPi-ARM.deb` on a Raspberry Pi or other ARM computer.
   Install it with
@@ -139,7 +147,7 @@ to it within about ten minutes. The version in the file names comes from the tag
 (`v0.2.0` gives `0.2.0`). To rebuild the installers of an existing release, run
 *Actions → build installers → Run workflow* with its tag. To build one
 yourself: `pip install . pyinstaller`, then `python packaging/build.py exe` on Windows
-or `python packaging/build.py deb` on Linux (add `-c packaging/linux-constraints.txt`
+or `python packaging/build.py deb` / `python packaging/build.py portable` on Linux (add `-c packaging/linux-constraints.txt`
 to the pip command there).
 
 ## Running it from source

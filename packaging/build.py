@@ -2,6 +2,7 @@
 
     python packaging/build.py exe   # Windows: dist/Hexmap-<version>-windows-x64.exe (one file)
     python packaging/build.py deb   # Linux:   dist/hexmap_<version>_<arch>_<PC|RaspberryPi-ARM>.deb
+    python packaging/build.py portable  # Linux: dist/Hexmap-<version>-linux-<arch>-<PC|RaspberryPi-ARM> (one file)
 
 Run it from the repository root, in an environment where the app and PyInstaller
 are installed (pip install . pyinstaller). Each build is checked by running the
@@ -47,7 +48,9 @@ def pyinstaller(onefile: bool) -> Path:
     ]
     subprocess.run(args, check=True, cwd=ROOT)
     out = BUILD / "pyinstaller"
-    return out / "Hexmap.exe" if onefile else out / NAME
+    if not onefile:
+        return out / NAME
+    return out / ("Hexmap.exe" if sys.platform == "win32" else "Hexmap")
 
 
 def self_test(program: Path) -> None:
@@ -72,6 +75,23 @@ def deb_arch() -> str:
         return subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
+
+
+def arch_label(arch: str) -> str:
+    """The label after the architecture that tells people which file is theirs."""
+    return {"amd64": "PC", "arm64": "RaspberryPi-ARM"}.get(arch, arch)
+
+
+def build_portable() -> Path:
+    """Linux: the whole app in one file that runs without installing anything."""
+    program = pyinstaller(onefile=True)
+    self_test(program)
+    arch = deb_arch()
+    DIST.mkdir(exist_ok=True)
+    target = DIST / f"Hexmap-{version()}-linux-{arch}-{arch_label(arch)}"
+    shutil.copy2(program, target)
+    target.chmod(0o755)
+    return target
 
 
 def build_deb() -> Path:
@@ -106,8 +126,7 @@ def build_deb() -> Path:
     DIST.mkdir(exist_ok=True)
     # The architecture stays in the name dpkg expects; the label after it tells people
     # which file is theirs.
-    label = {"amd64": "PC", "arm64": "RaspberryPi-ARM"}.get(arch, arch)
-    target = DIST / f"{NAME}_{ver}_{arch}_{label}.deb"
+    target = DIST / f"{NAME}_{ver}_{arch}_{arch_label(arch)}.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "--build", str(root), str(target)], check=True)
     return target
 
@@ -118,5 +137,7 @@ if __name__ == "__main__":
         print(build_exe())
     elif kind == "deb":
         print(build_deb())
+    elif kind == "portable":
+        print(build_portable())
     else:
         sys.exit(__doc__)
