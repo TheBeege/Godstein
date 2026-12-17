@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 from hexmap.model.actions import MAP, ROUND, Action
 from hexmap.model.icon_actions import ICONS, DeleteIconsAction
+from hexmap.model.notes import NOTES, notes_from_doc, notes_to_doc
 from hexmap.model.world import Icon, World
 
 ROUNDS = "rounds"  # round history changed: snapshots or placement runs
@@ -37,19 +38,20 @@ Hex = tuple[int, int]
 
 @dataclass
 class MapSnapshot:
-    """The GM's map at one moment: size, terrain and icons."""
+    """The GM's map at one moment: size, terrain, icons and GM hex notes."""
 
     round: int
     width: int
     height: int
     grid: list[str]
     icons: list[Icon]
+    notes: dict[tuple[int, int], str] = field(default_factory=dict)
 
     @classmethod
     def of(cls, world: World, rnd: int | None = None) -> "MapSnapshot":
         return cls(
             world.round if rnd is None else rnd, world.width, world.height,
-            list(world.grid), copy.deepcopy(world.icons),
+            list(world.grid), copy.deepcopy(world.icons), dict(world.hex_notes),
         )
 
     def terrain_at(self, col: int, row: int) -> str:
@@ -75,6 +77,7 @@ class MapSnapshot:
             "terrain_palette": palette,
             "terrain": base64.b64encode(zlib.compress(data, 6)).decode("ascii"),
             "icons": [i.to_dict() for i in self.icons],
+            "notes": notes_to_doc(self.notes),
         }
 
     @classmethod
@@ -90,6 +93,7 @@ class MapSnapshot:
         return cls(
             int(data["round"]), width, height, [palette[i] for i in cells],
             [Icon.from_dict(i) for i in data.get("icons", [])],
+            notes_from_doc(data.get("notes")),  # snapshots from before hex notes have none
         )
 
 
@@ -198,9 +202,10 @@ def undo_run_action(world: World, run_id: int) -> Action | None:
 
 class RewindAction(Action):
     """Go back to the end of round `rnd`: its map comes back, the round counter goes
-    to rnd + 1, and later snapshots, memory and placement runs are removed."""
+    to rnd + 1, and later snapshots, memory and placement runs are removed. The GM's
+    hex notes go back to how they were at the end of that round too."""
 
-    affects = frozenset({MAP, ICONS, ROUND, MEMORY, ROUNDS})
+    affects = frozenset({MAP, ICONS, NOTES, ROUND, MEMORY, ROUNDS})
 
     def __init__(self, rnd: int) -> None:
         self.round = rnd
@@ -214,11 +219,12 @@ class RewindAction(Action):
         self._old = (
             world.width, world.height, world.grid, world.icons, world.round,
             dict(world.snapshots), {pid: dict(rounds) for pid, rounds in world.memory.items()},
-            list(world.placement_runs),
+            list(world.placement_runs), world.hex_notes,
         )
         world.width, world.height = snap.width, snap.height
         world.grid = list(snap.grid)
         world.icons = copy.deepcopy(snap.icons)
+        world.hex_notes = dict(snap.notes)
         world.round = self.round + 1
         world.snapshots = {r: s for r, s in world.snapshots.items() if r <= self.round}
         memory = {pid: {r: m for r, m in rounds.items() if r <= self.round} for pid, rounds in world.memory.items()}
@@ -228,7 +234,7 @@ class RewindAction(Action):
     def revert(self, world: World) -> None:
         assert self._old is not None
         (world.width, world.height, world.grid, world.icons, world.round,
-         world.snapshots, world.memory, world.placement_runs) = self._old
+         world.snapshots, world.memory, world.placement_runs, world.hex_notes) = self._old
 
 
 # ---- comparing ------------------------------------------------------------------------
@@ -243,6 +249,7 @@ class MapDiff:
     added: list[Icon] = field(default_factory=list)
     removed: list[Icon] = field(default_factory=list)
     changed: list[tuple[Icon, Icon, list[str]]] = field(default_factory=list)  # old, new, fields
+    notes: dict[Hex, tuple[str, str]] = field(default_factory=dict)  # hex -> (old, new); "" = no note
 
     @property
     def resized(self) -> bool:
@@ -250,11 +257,11 @@ class MapDiff:
 
     @property
     def empty(self) -> bool:
-        return not (self.resized or self.terrain or self.added or self.removed or self.changed)
+        return not (self.resized or self.terrain or self.added or self.removed or self.changed or self.notes)
 
     def hexes(self) -> set[Hex]:
         """Every hex with a change, for highlighting on the map."""
-        out = set(self.terrain)
+        out = set(self.terrain) | set(self.notes)
         out.update((i.col, i.row) for i in self.added + self.removed)
         for old, new, _ in self.changed:
             out.add((old.col, old.row))
@@ -286,6 +293,10 @@ def compare(a: MapSnapshot, b: MapSnapshot) -> MapDiff:
             fields = [f for f in COMPARED_FIELDS if getattr(before[i], f) != getattr(after[i], f)]
             if fields:
                 diff.changed.append((before[i], after[i], fields))
+    for h in sorted(set(a.notes) | set(b.notes), key=lambda h: (h[1], h[0])):
+        old, new = a.notes.get(h, ""), b.notes.get(h, "")
+        if old != new:
+            diff.notes[h] = (old, new)
     return diff
 
 

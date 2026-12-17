@@ -263,6 +263,7 @@ class PlayerController:
 
     def _on_viewer_changed(self, _index: int) -> None:
         self.viewer = self.window.vision_combo.currentData()
+        self.window.notes.refresh()  # GM notes are hidden in a player's view
         self.window.map_view.update()
 
     def current_view(self):

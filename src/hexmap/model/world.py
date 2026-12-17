@@ -125,6 +125,7 @@ class World:
         self.placement_rules: list = []  # hexmap.model.placement.PlacementRule: saved random events
         self.snapshots: dict = {}  # round -> hexmap.model.rounds.MapSnapshot: the map as that round ended
         self.placement_runs: list = []  # hexmap.model.rounds.PlacementRun: every random placement run
+        self.hex_notes: dict[tuple[int, int], str] = {}  # GM-only notes; never shown to players
         self.pattern_images: dict[str, bytes] = {}  # copies of the pattern files this world uses
         self.extra: dict = {}  # data from newer files that this version does not use
 
@@ -146,6 +147,9 @@ class World:
     def icons_outside(self, width: int, height: int) -> list[Icon]:
         return [i for i in self.icons if i.col >= width or i.row >= height]
 
+    def notes_outside(self, width: int, height: int) -> list[tuple[int, int]]:
+        return [h for h in self.hex_notes if h[0] >= width or h[1] >= height]
+
     def resize(self, width: int, height: int) -> None:
         """Add or remove columns/rows on the right and bottom only. New hexes are ocean."""
         validate_size(width, height)
@@ -156,4 +160,5 @@ class World:
             new_grid[r * width : r * width + keep] = self.grid[r * self.width : r * self.width + keep]
         self.grid = new_grid
         self.icons = [i for i in self.icons if i.col < width and i.row < height]
+        self.hex_notes = {h: t for h, t in self.hex_notes.items() if h[0] < width and h[1] < height}
         self.width, self.height = width, height

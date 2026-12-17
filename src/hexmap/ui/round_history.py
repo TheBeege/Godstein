@@ -31,6 +31,8 @@ TERRAIN_COLOUR = QColor("#FF8C00")
 ADDED_COLOUR = QColor("#00C853")
 REMOVED_COLOUR = QColor("#E53935")
 CHANGED_COLOUR = QColor("#2979FF")
+NOTE_COLOUR = QColor("#B000D8")
+NOTE_CHARS = 60  # how much of a hex note the change list shows
 
 
 def _key(rnd: int | None) -> int:
@@ -47,6 +49,11 @@ def _stretch_first(tree: QTreeWidget, stretch: int) -> None:
     header.setStretchLastSection(False)
     for col in range(tree.columnCount()):
         header.setSectionResizeMode(col, QHeaderView.Stretch if col == stretch else QHeaderView.ResizeToContents)
+
+
+def _short(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= NOTE_CHARS else line[: NOTE_CHARS - 1].rstrip() + "…"
 
 
 class HighlightOverlay:
@@ -95,12 +102,12 @@ class RoundHistoryController:
         rounds = QGroupBox("Rounds")
         rl = QVBoxLayout(rounds)
         self.rounds_tree = QTreeWidget()
-        self.rounds_tree.setHeaderLabels(["Round", "Terrain", "+ Icons", "− Icons", "Edited"])
+        self.rounds_tree.setHeaderLabels(["Round", "Terrain", "+ Icons", "− Icons", "Edited", "Notes"])
         self.rounds_tree.setRootIsDecorated(False)
         _stretch_first(self.rounds_tree, 0)
         self.rounds_tree.setToolTip(
             "Each round's map is saved when the round ends. The numbers are what changed "
-            "since the round before: terrain hexes, and icons added, removed or changed."
+            "since the round before: terrain hexes, icons added, removed or changed, and GM hex notes changed."
         )
         self.rounds_tree.currentItemChanged.connect(self._on_round_selected)
         rl.addWidget(self.rounds_tree)
@@ -128,7 +135,7 @@ class RoundHistoryController:
         self.highlight_check = QCheckBox("Highlight changes on the map")
         self.highlight_check.setToolTip(
             "Outline changed hexes: orange for terrain, green for icons added, "
-            "red for icons removed, blue for icons changed"
+            "red for icons removed, blue for icons changed, purple for GM hex notes"
         )
         self.highlight_check.toggled.connect(self._on_highlight_toggled)
         cl.addWidget(self.highlight_check)
@@ -241,7 +248,7 @@ class RoundHistoryController:
                 item.setToolTip(0, "The first recorded round: nothing to compare it with")
             else:
                 d = self._diff(prev, rnd)
-                for col, n in enumerate((len(d.terrain), len(d.added), len(d.removed), len(d.changed)), 1):
+                for col, n in enumerate((len(d.terrain), len(d.added), len(d.removed), len(d.changed), len(d.notes)), 1):
                     item.setText(col, str(n) if n else "")
                     item.setTextAlignment(col, Qt.AlignRight | Qt.AlignVCenter)
                 what = "the map now" if rnd is None else f"the map as round {rnd} ended"
@@ -313,7 +320,8 @@ class RoundHistoryController:
         d = self._diff(a, b)
         new_state = state(self.world, b)
         self._fill_changes(d, new_state)
-        hexes: dict[tuple[int, int], QColor] = {h: TERRAIN_COLOUR for h in d.terrain}
+        hexes: dict[tuple[int, int], QColor] = {h: NOTE_COLOUR for h in d.notes}
+        hexes.update({h: TERRAIN_COLOUR for h in d.terrain})
         for old, new, _ in d.changed:
             hexes[(old.col, old.row)] = hexes[(new.col, new.row)] = CHANGED_COLOUR
         hexes.update({(i.col, i.row): REMOVED_COLOUR for i in d.removed})
@@ -385,6 +393,14 @@ class RoundHistoryController:
                 what = ", ".join(self._field_change(f, old, new) for f in fields)
                 self._hex_item(top, f"{self._icon_text(new, snap)}: {what}", (new.col, new.row))
             top.setExpanded(len(d.changed) <= 30)
+        if d.notes:
+            top = QTreeWidgetItem(tree, [f"GM hex notes changed: {len(d.notes)}"])
+            top.setForeground(0, NOTE_COLOUR.darker(130))
+            for h, (old, new) in d.notes.items():
+                what = "added" if not old else "removed" if not new else "changed"
+                item = self._hex_item(top, f"{self._coord(h, snap)}: {what}: “{_short(new or old)}”", h)
+                item.setToolTip(0, f"Before: {old or '(no note)'}\nAfter: {new or '(no note)'}")
+            top.setExpanded(len(d.notes) <= 30)
 
     def _field_change(self, f: str, old: Icon, new: Icon) -> str:
         if f == "owners":
@@ -439,7 +455,7 @@ class RoundHistoryController:
         if confirm and QMessageBox.question(
             self.window, "Go back to an earlier round",
             f"Go back to the end of round {rnd}?\n\n"
-            f"The terrain and icons return to how they were when round {rnd} ended, and the round "
+            f"The terrain, icons and GM hex notes return to how they were when round {rnd} ended, and the round "
             f"counter goes to {rnd + 1}. Every change since then, {lost}the players' memory of later "
             "rounds and later random placement runs are removed.\n\n"
             "Players, terrain types and settings stay as they are. Edit → Undo brings everything back.",
