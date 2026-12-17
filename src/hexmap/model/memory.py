@@ -22,6 +22,7 @@ import copy
 from dataclasses import dataclass
 
 from hexmap.model.actions import Action, CompoundAction, SetRoundAction
+from hexmap.model.rounds import RecordSnapshotAction
 from hexmap.model.vision import icon_seen_by
 from hexmap.model.world import Icon, World
 
@@ -131,9 +132,14 @@ class RecordMemoryAction(Action):
             del world.memory[pid]
 
 
+def record_round_action(world: World, rnd: int) -> Action:
+    """Record round `rnd` as it ends: every player's memory and a snapshot of the map."""
+    return CompoundAction("Record round memory", [RecordMemoryAction(world, rnd), RecordSnapshotAction(world, rnd)])
+
+
 def advance_round_action(world: World, new_round: int) -> Action:
-    """Going up a round first records the memory of the round being left."""
-    return CompoundAction("Advance round", [RecordMemoryAction(world, world.round), SetRoundAction(new_round)])
+    """Going up a round first records the memory and map of the round being left."""
+    return CompoundAction("Advance round", [record_round_action(world, world.round), SetRoundAction(new_round)])
 
 
 # ---- what a player's view shows ------------------------------------------------------

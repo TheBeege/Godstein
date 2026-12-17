@@ -102,6 +102,16 @@ round, "seen round N" labels in the margin and a legend.
 - *World settings* sets the export format (PNG by default, or PDF or JPEG) and the resolution (pixels per hex).
 - **End round** (toolbar) asks first, then recalculates vision, saves the round's memory, autosaves, exports every map numbered with the round that is ending, and advances the round as the last step. The export folder is asked for the first time, then remembered in the world. It is one undo step.
 
+**Round history and undo**
+
+- Every time a round ends (*End round* or raising the round counter), the app saves a snapshot of the whole GM map: terrain and icons, exactly as that round's maps were exported. It is part of the same undo step and is kept in the world file.
+- *View → Round history* (Ctrl+Shift+H, or *Round history* in the toolbar) opens a panel on the right. It lists every recorded round and the round being played (*Now*), with how many terrain hexes changed and how many icons were added, removed or edited since the round before.
+- **Compare:** pick any two rounds (or *now*) and the panel lists what changed: terrain grouped by change (*Forest → Hills: 3*), icons added, removed and edited (owners, hidden, name…). Click an entry to jump to its hex. *Highlight changes on the map* outlines them: orange for terrain, green for icons added, red for icons removed, blue for icons edited.
+- **Go back to the end of a round:** pick a round and press *Go back to the end of round N…*. The terrain and icons return to how they were when that round ended, the round counter goes to N + 1, and the later rounds' snapshots, player memory and placement runs are removed. Players, terrain types and settings stay as they are. It is one undo step: Ctrl+Z brings the later rounds back.
+![The Round history panel comparing round 1 with round 2, with the changes outlined on the map](docs/screenshots/round-history.png)
+
+- **Random placement runs** are listed with their round and how many of their icons are still on the map. *Take back this run…* removes those icons, even rounds later or after reopening the world, as one undo step. (Right after a run, Ctrl+Z still takes it back too.)
+
 ## Where the app keeps its files
 
 - Defaults for new worlds: `defaults.json`

@@ -255,6 +255,12 @@ def next_icon_id(world) -> int:
                         used = max(used, int(snap.get("id", 0)))
                     except (TypeError, ValueError, AttributeError):
                         pass
+    # ...nor one an earlier round's snapshot or a placement run had, so comparing
+    # rounds and taking back a placement run never confuse two icons
+    for snap in getattr(world, "snapshots", {}).values():
+        used = max([used] + [i.id for i in snap.icons])
+    for run in getattr(world, "placement_runs", []):
+        used = max([used] + list(run.icon_ids))
     return used + 1
 
 

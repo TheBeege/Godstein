@@ -28,6 +28,7 @@ from hexmap.model.actions import CompoundAction, SETTINGS, Action
 from hexmap.model.hexgrid import neighbours
 from hexmap.model.icon_actions import PlaceIconAction
 from hexmap.model.icons import IconType, next_icon_id
+from hexmap.model.rounds import LogPlacementRunAction, PlacementRun, next_run_id
 from hexmap.model.world import Icon, World
 
 AT_LEAST = "at_least"
@@ -205,7 +206,9 @@ def placement_action(
     if label is None:
         name = icon_type.name if icon_type else rule.type_id
         label = f"Randomly place {len(hexes)} × {name}"
-    return CompoundAction(label, steps)
+    # logged in the round history, so the run can be taken back in a later round too
+    run = PlacementRun(next_run_id(world), world.round, label, [s.icon.id for s in steps], rule.to_dict())
+    return CompoundAction(label, steps + [LogPlacementRunAction(run)])
 
 
 def describe(rule: PlacementRule, type_name, terrain_name) -> str:

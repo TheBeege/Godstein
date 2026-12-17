@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
 
 from hexmap.model.exports import FORMATS, export_filename, world_map_filename
 from hexmap.model.actions import CompoundAction, SetRoundAction
-from hexmap.model.memory import RecordMemoryAction
+from hexmap.model.memory import record_round_action
 from hexmap.model.players import player_by_id
 from hexmap.ui.export import MapExport, export_all, world_export_folder
 
@@ -147,8 +147,8 @@ class ExportController:
         win = self.window
         ending = w.round
         win.players.recalculate()  # 1. recalculate vision for every player
-        record = RecordMemoryAction(w, ending)
-        win.do(record)  # 2. save the round's memory
+        record = record_round_action(w, ending)
+        win.do(record)  # 2. save the round's memory and a snapshot of the map
         win.autosave_if_due(force=True)  # 3. autosave
         paths = self.export_all_maps(quiet=True)  # 4. export, numbered with the round that is ending
         if not paths and QMessageBox.question(
