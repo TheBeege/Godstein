@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 from hexmap.model.geometry import Orientation
+from hexmap.model.terrain import CORRUPTED_ID, TerrainType
 from hexmap.model.world import Icon, World, Wrap
 
 # What an action touched, so views redraw only what they must.
@@ -281,7 +282,6 @@ class History:
 
 
 # ---- terrain types ---------------------------------------------------------------
-from hexmap.model.terrain import CORRUPTED_ID, TerrainType  # noqa: E402
 
 
 class AddTerrainTypeAction(Action):

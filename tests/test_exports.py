@@ -1,4 +1,5 @@
 """Exports (spec section 9) and the End round button."""
+import os
 
 import pytest
 
@@ -190,3 +191,47 @@ def test_big_maps_are_rasterised_at_layout_size(qapp):
     assert small.raster_scale() == RASTER_SCALE
     assert big.width * big.height * RASTER_SCALE**2 > MAX_RASTER_PIXELS
     assert big.raster_scale() == 1
+
+
+def test_end_round_does_not_advance_when_the_export_fails(played, tmp_path, monkeypatch):
+    win = played
+    w = win.world
+    w.settings.export_folder = str(tmp_path / "maps")
+    answers = iter([QMessageBox.Yes, QMessageBox.No])  # end the round; then don't advance
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: next(answers))
+    monkeypatch.setattr(win, "autosave_if_due", lambda force=False: None)
+    monkeypatch.setattr(win.exports, "export_all_maps", lambda **k: [])
+    memory_before = {pid: sorted(rounds) for pid, rounds in w.memory.items()}
+    assert win.exports.end_round() == []
+    assert w.round == 1
+    assert {pid: sorted(rounds) for pid, rounds in w.memory.items()} == memory_before
+
+
+def test_end_round_can_advance_after_a_failed_export_if_asked(played, tmp_path, monkeypatch):
+    win = played
+    w = win.world
+    w.settings.export_folder = str(tmp_path / "maps")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
+    monkeypatch.setattr(win, "autosave_if_due", lambda force=False: None)
+    monkeypatch.setattr(win.exports, "export_all_maps", lambda **k: [])
+    win.exports.end_round()
+    assert w.round == 2 and 1 in w.memory["p1"]
+
+
+def test_export_folder_from_another_computer_is_asked_again(played, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    win = played
+    w = win.world
+    w.settings.export_folder = "Z:\\Users\\Ian\\maps" if os.name != "nt" else "/home/ian/maps"
+    win.history.mark_clean()
+    asked = []
+    chosen = str(tmp_path / "here")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: asked.append(1) or chosen)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    paths = win.exports.export_all_maps()
+    assert asked == [1]
+    assert paths and all(str(p).startswith(chosen) for p in paths)
+    assert w.settings.export_folder == chosen
+    assert win.history.is_dirty  # the new folder is saved with the world
+    assert win.isWindowModified()
